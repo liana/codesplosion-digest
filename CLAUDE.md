@@ -48,6 +48,12 @@ Step 0 (workspace) done; plan revised and approved Dec 10. Next: Phase 1, PRD Mo
    - Slice gate: the user reviews the running app. Push `main` only after their yes. No pull requests.
 4. **Sessions.** One session per step: plan a slice, integrate it, or fix review findings. End each step with `/checkpoint`.
 
+## Model use (by tier, never by name)
+Model names change; tiers don't. Check `/model` for which model fills each tier today.
+- App AI tasks name a tier in `src/config/models.ts`, the only file with model IDs. App tasks use only `fast` or `balanced`; evals pick the lowest tier that passes. Details: `docs/build-plan.md`, Model tiers.
+- Claude Code work: top tier for planning, architecture, hard debugging and account-touching security review; mid tier for building, test writing and code review; smallest tier for mechanical lookups. Set the tier explicitly on every subagent.
+- Recommend a cheaper tier when a task doesn't need the current one, and say so when context is large enough that a fresh session is cheaper than continuing.
+
 ## Checkpoint nudges
 The user is learning this workflow. At these moments, add one or two lines starting with "Checkpoint:" and nothing more:
 - Starting multi-file work: suggest Plan Mode, `/slice-start` and worktrees.

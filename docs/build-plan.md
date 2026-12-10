@@ -95,14 +95,24 @@ How the output is confirmed:
 - **Quote check (brief):** every statement quotes its source email or subject page verbatim. Code confirms the quote exists in that source and drops any statement that fails. Each statement links to its source.
 - **ID check (priority):** the draft cites a real task or meeting ID, and code confirms it exists. Liana edits or accepts it before it's saved.
 - **Evals:** invented meeting histories and invented days with known good answers. `npm run eval` scores each model; results go in `DECISIONS.md` before any model or prompt change ships.
-- **Limits:** one gateway (`src/lib/ai/`, the only module that imports the SDK), single-shot calls with no tools, a timeout, one retry. Every call is logged with tokens and cost. A weekly cap of **$1.50** refuses calls past it, so dossiers show facts only until it resets. Evals measure cost per brief, since subject pages can run long; if the cap is too tight for a normal week, Liana sees the numbers before any change.
+- **Limits:** one gateway (`src/lib/ai/`, the only module that imports the SDK, enforced by a lint rule), single-shot calls with no tools, a timeout, one retry. Every call is logged with tokens and cost. A weekly cap of **$1.50** refuses calls past it, so dossiers show facts only until it resets. Evals measure cost per brief, since subject pages can run long; if the cap is too tight for a normal week, Liana sees the numbers before any change.
 - **Untrusted input:** email and feed text can carry instructions. The model has no tools, so the worst it can produce is a bad brief, which the quote check catches.
+
+### Model tiers (decided Dec 10)
+Models change often, so nothing in the app names a model except one tier map.
+- **Tiers:** `fast` (smallest, cheapest), `balanced` (mid), `deep` (most capable, most expensive).
+- **One tier map** in `src/config/models.ts` is the only place model IDs and prices appear. When a new model ships, that file changes and nothing else.
+- **Tasks name a tier, never a model.** Each registered task declares its tier; the gateway resolves the tier through the map at call time.
+- **App tasks may use only `fast` or `balanced`.** A test fails if any app task is set to `deep`.
+- **Evals choose the tier.** Each task starts on `fast` and moves up only when `fast` fails the eval (quote or ID checks, or quality below the bar). The result and its date go in `DECISIONS.md`.
+- **New model or price change:** update the tier map, rerun `npm run eval`, record the result, then ship. A cheaper model that passes replaces the current one.
+- **Visible spend:** every call is logged with task, tier, model and cost. The Pulse card shows spend by tier, and the weekly cap refuses calls past it.
 
 ## Configuration (data over code, in `src/config`)
 - Work hours: 8:30 AM to 4:30 PM, Monday to Friday. Business days skip weekends only.
 - Accordion rules: shutdown time, work hours, dossier collapse after the last meeting.
 - News sources: name, lane, access type (feed, inbox sender, link only), URL.
-- AI tasks: model, effort, prices, weekly budget.
+- AI tasks: each task's tier; the tier map (model IDs and prices); the weekly budget.
 - Fallback weather city.
 - Notion read limits: subject pages edited in the last 60 days, 5 email threads per brief.
 - Context thresholds for the Pulse card: 150K and 200K, matching the Claude Code context guard.
@@ -156,7 +166,13 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 
 **4. Sessions and handoffs.** One session per step: plan a slice, integrate it, or fix review findings. `/checkpoint` closes each step (verify, commit, handoff, then `/clear`); `/compact` when context gets heavy mid-step. The handoff lives at `private/session_handoff.md`.
 
-**5. Checkpoint nudges.** One or two lines starting "Checkpoint:" when multi-file work starts, when a lane or slice is ready for its gate, when a slice merges, and when context is heavy.
+**5. Model use while building (decided Dec 10).** The same tiers apply to Claude Code work, matched to the job and never to a fixed model name:
+- Top tier: planning in Plan Mode, architecture decisions, hard debugging, and security review of slices that touch accounts.
+- Mid tier: the main build, lane builders, the test writer and the fresh-eyes code review.
+- Smallest tier: mechanical lookups such as running tests, listing files and fetching known content.
+- Each subagent is launched with its tier chosen explicitly. Check `/model` for the current lineup and pick the model that fills each tier, including a planning mode that uses the top tier only for planning when one is offered.
+
+**6. Checkpoint nudges.** One or two lines starting "Checkpoint:" when multi-file work starts, when a lane or slice is ready for its gate, when a slice merges, and when context is heavy.
 
 ## Out of scope (v1)
 - Follow-up nudges and proposal tracking (dropped Dec 10).
