@@ -1,6 +1,7 @@
 // Refuses secrets in git. Default: checks what is staged (run by the pre-commit hook).
 // --all: checks every tracked file (run by npm run verify).
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { blockedPath, findKeys } from "./secrets-rules.ts";
 
 const all = process.argv.includes("--all");
@@ -18,9 +19,9 @@ for (const file of files) {
   }
   let text: string;
   try {
-    text = all ? git("show", `HEAD:${file}`) : git("show", `:${file}`);
+    text = all ? readFileSync(file, "utf8") : git("show", `:${file}`); // --all reads the working copy, so uncommitted edits are checked too
   } catch {
-    continue; // not yet committed (--all on a new file) or unreadable as text
+    continue; // deleted from the working copy, or unreadable
   }
   for (const name of findKeys(text)) problems.push(`${file}: matches the shape of a secret (${name})`);
 }
