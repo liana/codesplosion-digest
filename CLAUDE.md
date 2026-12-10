@@ -1,6 +1,6 @@
 # Codesplosion Digest
 
-Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over an accordion work stack (top priority, meeting dossiers, Google Tasks, Anthropic and GitHub pulse, shutdown). Two newsletter pages: AI and Healthcare.
+Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over an accordion work stack (top priority, meeting dossiers, Google Tasks, pulse for Anthropic, Claude Code context and GitHub, shutdown). Two newsletter pages: AI and Healthcare.
 
 ## Status
 Step 0 (workspace) done; plan revised and approved Dec 10. Next: Phase 1, PRD Module A, drafted in chat before anything is written. The current state and open loops are in `private/session_handoff.md`.
@@ -22,7 +22,9 @@ Step 0 (workspace) done; plan revised and approved Dec 10. Next: Phase 1, PRD Mo
 - No repo file names the user's employer or where the app was developed. Fixtures use invented clients, people and emails.
 - Nothing is ever fetched from LinkedIn.
 - Gmail and Calendar are read-only. Google Tasks is the one write: moving a due date at roll-forward. The app never sends or drafts mail.
-- Notion is reached only through the integration connected to the Codesplosion page. Never connect it elsewhere.
+- Notion is read-only, through the "Codesplosion" connection scoped to the Codesplosion page. Companies live under Prospects and Contracts; see `docs/build-plan.md`.
+- Client data (company-domain overrides, notes, email) never goes in the repo. Overrides live in `private/company-domains.json`.
+- Claude Code session logs are read for token counts only, never message content.
 - Live smoke tests use the "Codesplosion Digest test" task list, never the real one.
 - The dev server binds to 127.0.0.1 only.
 - AI runs only through the gateway in `src/lib/ai/`, for the two registered tasks (dossier brief, tomorrow's priority), under the $1.50 weekly budget. Every brief statement passes the quote check; every priority passes the ID check. AI never picks or summarizes news.
