@@ -3,14 +3,14 @@
 Approved Dec 10, 2026. Each later decision is dated where it's recorded.
 
 ## Context
-Codesplosion LLC is Liana's AI product engineering consultancy. Codesplosion Digest is a local, single-user app that runs her day. It opens each morning on personal context, then works through a stack of work modules in the order of the day: meeting dossiers, today's tasks and account pace, and it closes the day with a shutdown card. Two newsletter pages, AI and Healthcare, keep her current.
+Codesplosion LLC is Liana's AI product engineering consultancy. Codesplosion Digest is a local, single-user app that runs her day. It opens each morning on personal context, then works through a stack of work modules in the order of the day: meeting dossiers, today's tasks and account pace, and it closes the day with a shutdown card. Three newsletter pages, AI, Healthcare and Home & Design, keep her current.
 
 The app stands alone. It copies patterns from Sproutworks and daily-digest and imports nothing from either at runtime. It follows Liana's phased build process and coding conventions (ai-governance `core-standards/coding-conventions.md`), with KISS as the tiebreaker.
 
 **Accounts and secrets.** Every account is Liana's own: Google (info@codesplosion.com), Notion (the "Codesplosion" connection, read-only and scoped to the Codesplosion page), GitHub (liana) and the Anthropic API. All secrets live in `private/secrets.env`, gitignored and entered through a hidden prompt, never through chat. `private/` also holds the company-domain overrides, the mood export and the session handoff. `npm run pack:private` bundles it into one archive that Liana moves between machines by hand. Everything else is pushed to the private repo `liana/codesplosion-digest`. No repo file names her employer or where the app was developed.
 
 ## Pages
-Top nav: **Today | AI | Healthcare**.
+Top nav: **Today | AI | Healthcare | Home & Design**.
 
 ### Today: context banner (always visible, two columns)
 - **Left:** weather, quote of the day, horoscope.
@@ -43,12 +43,27 @@ Each section shows a compact status line when collapsed.
 - Roll-forward: one click moves every unfinished task's due date to the next business day.
 - Tomorrow's priority: drafted by AI, editable, shown at the top of the next morning's stack.
 
-### AI and Healthcare pages
+### Newsletter pages
 - **AI:** AI outside healthcare.
 - **Healthcare:** healthcare, including healthcare AI and the TechCrunch biotech and health feed.
-- Format: the shared Industry/NewsView format (hero card, magazine grid, compact cards with a source-colored rule). Each item shows the feed's own title and summary, or an inbox issue's subject, sender and opening lines, with a link to the original.
+- **Home & Design (added Dec 10):** interior design business operations, spatial and AI visualization tech, and trade procurement and e-commerce.
+- Format: the shared Industry/NewsView format (hero card, magazine grid, compact cards with a source-colored rule). Each item shows the feed's own title and summary, or an inbox issue's subject, sender and opening lines, with a link to the original. A podcast episode shows its title and summary and links to the episode.
 - Subscribed newsletters are read from the Gmail inbox by sender. Public sources come from their feeds. Platforms whose terms ban fetching appear as link-only entries.
 - Sources: exactly the combined list from daily-digest and Sproutworks, plus Claude product updates (`claude.com/resources/product-updates`, link-only; it has no feed). Add none without Liana's approval. The Market Pulse lane is dropped.
+- Home & Design sources (decided Dec 10), each read from its own RSS feed:
+  - Interior Design Business Brief: `https://idbrief.substack.com/feed` (the Substack JSON endpoint duplicates it and is not used)
+  - Business of Home: `https://businessofhome.com/feed`
+  - Business of Home Podcast: `https://feeds.simplecast.com/FMUd4fE9`
+  - Interior Design Magazine News: `https://www.interiordesign.net/news/feed/`
+  - Interior Design Magazine Innovation: `https://www.interiordesign.net/innovation/feed/`
+  - Studio Designer Blog: `https://www.studiodesigner.com/blog/feed/`
+  - DesignFiles Blog: `https://designfiles.co/blog/feed/`
+  - Houzz Blog: `https://feeds.feedburner.com/houzz` (FeedBurner feeds often go stale; confirmed in the access checks)
+  - Design Milk: `https://design-milk.com/feed/`
+  - ArchDaily: `https://www.archdaily.com/feed`
+  - AEC Business: `https://aec-business.com/feed/`
+- Rejected Dec 10: rss2json, a third-party proxy that duplicates the app's own feed parsing, and Exa, a paid semantic search API that would have AI pick the news.
+- Coverage gap: no source covers furniture-brand wholesale or multi-brand checkout yet. Any addition needs Liana's approval.
 
 ## Data sources
 
@@ -56,7 +71,7 @@ Each section shows a compact status line when collapsed.
 |---|---|---|
 | Google Calendar | OAuth, `calendar.readonly` | Dossiers, accordion timing |
 | Gmail | OAuth, `gmail.readonly` | Inbox newsletters, dossier threads |
-| Google Tasks | OAuth, `tasks` (the one write: due dates) | Tasks, roll-forward, shipped log |
+| Google Tasks | OAuth, `tasks` (two writes: completing a task and moving due dates) | Tasks, roll-forward, shipped log |
 | Notion | "Codesplosion" connection, read-only, shared only with the Codesplosion page | Companies, stage, subject pages, open items |
 | Public feeds and pages | Small fetch helper: one request per source per refresh, timeout, caching headers, clear user agent, LinkedIn blocked | Newsletter pages, company descriptions, news |
 | Astrostyle | Feed, Virgo daily text, opening sentences verbatim, credited, Read more link, no fallback | Horoscope |
@@ -111,7 +126,7 @@ Models change often, so nothing in the app names a model except one tier map.
 ## Configuration (data over code, in `src/config`)
 - Work hours: 8:30 AM to 4:30 PM, Monday to Friday. Business days skip weekends only.
 - Accordion rules: shutdown time, work hours, dossier collapse after the last meeting.
-- News sources: name, lane, access type (feed, inbox sender, link only), URL.
+- News sources: name, lane (AI, Healthcare, Home & Design), access type (feed, inbox sender, link only), URL.
 - AI tasks: each task's tier; the tier map (model IDs and prices); the weekly budget.
 - Fallback weather city.
 - Notion read limits: subject pages edited in the last 60 days, 5 email threads per brief.
@@ -130,16 +145,16 @@ Models change often, so nothing in the app names a model except one tier map.
    - Google OAuth app with Liana as a test user: Calendar, Gmail, Tasks scopes.
    - Notion: done Dec 10 (connection created, scoped, verified; page tree read). Remaining: switch the connection to Read content only.
    - Anthropic Admin key against the usage and cost endpoints.
-   - Each news source's feed, freshness and terms, and which newsletters arrive by mail.
+   - Each news source's feed, freshness and terms, and which newsletters arrive by mail. For Home & Design, the Houzz and podcast feeds are checked first.
    - The dossier news source; stoic-quotes.com and Astrostyle terms; Open-Meteo.
    - `npm run setup:secrets` (hidden-input prompts) built here so the checks can store keys.
 3. **Tech stack and AI guidelines docs.** Next.js App Router, Prisma with SQLite (libsql), Zod, the Sproutworks CSS tokens. Google and Notion over plain REST with a small auth library; each dependency evaluated before install.
 4. **Schema, contracts (Zod), AI output schemas, README.**
 5. **Slices**, each approved up front and built end to end:
    1. **Shell and context banner:** nav, the accordion shell on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
-   2. **Google sign-in, Tasks and Shutdown:** the smallest end-to-end test of Google sign-in, including the one write. The priority field starts empty to type until the gateway lands in slice 3.
+   2. **Google sign-in, Tasks and Shutdown:** the smallest end-to-end test of Google sign-in, including both writes. The priority field starts empty to type until the gateway lands in slice 3.
    3. **Dossiers:** Calendar, Gmail threads and Notion facts first, then the AI gateway, budget, brief and its eval set. The shutdown priority draft switches on here.
-   4. **Newsletters:** the AI and Healthcare pages.
+   4. **Newsletters:** the AI, Healthcare and Home & Design pages.
    5. **Pulse:** Anthropic usage and cost, Claude Code context use (sessions past 150K and 200K this week, the largest, tokens by project and day, beside Anthropic spend), and GitHub. Shares nothing with slice 4, so the two run in parallel.
    Packaging: `npm run pack:private` is built in slice 1, and the README lists the Claude Code setup to copy (context guard hook, status line, their settings entries).
    UI follows the frontend design process before component code: token system from Sproutworks, wireframes, critique, approval.

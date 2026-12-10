@@ -1,14 +1,14 @@
 # Codesplosion Digest
 
-Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over an accordion work stack (top priority, meeting dossiers, Google Tasks, pulse for Anthropic, Claude Code context and GitHub, shutdown). Two newsletter pages: AI and Healthcare.
+Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over an accordion work stack (top priority, meeting dossiers, Google Tasks, pulse for Anthropic, Claude Code context and GitHub, shutdown). Three newsletter pages: AI, Healthcare and Home & Design.
 
 ## Status
-Step 0 (workspace) done; plan revised and approved Dec 10. Next: Phase 1, PRD Module A, drafted in chat before anything is written. The current state and open loops are in `private/session_handoff.md`.
+Step 0 (workspace) and Phase 1 (PRD Modules A to D, locked Dec 10) done. Next: step 2, access checks. The current state and open loops are in `private/session_handoff.md`.
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
 - Coding conventions: ai-governance `core-standards/coding-conventions.md` (layered architecture, data over code, KISS, testing rules, Code Review Checklist). Approved deviation: Sproutworks CSS tokens instead of Tailwind.
-- `docs/PRD.md`: product requirements (Phase 1).
+- `docs/PRD.md`: product requirements, Modules A to D, locked. Requirements carry their slice in the Stage column.
 - `docs/templates/lane-brief.md`: the brief every lane builder gets.
 - `private/`: secrets (`secrets.env`), personal data and the handoff. Gitignored, copied between machines by hand.
 
@@ -21,7 +21,7 @@ Step 0 (workspace) done; plan revised and approved Dec 10. Next: Phase 1, PRD Mo
 - Secrets live only in `private/secrets.env`, entered through a hidden prompt. Never in chat, code, fixtures, docs or commit messages.
 - No repo file names the user's employer or where the app was developed. Fixtures use invented clients, people and emails.
 - Nothing is ever fetched from LinkedIn.
-- Gmail and Calendar are read-only. Google Tasks is the one write: moving a due date at roll-forward. The app never sends or drafts mail.
+- Gmail and Calendar are read-only. Google Tasks has two writes: completing a task, and moving a due date at roll-forward. The app never sends or drafts mail.
 - Notion is read-only, through the "Codesplosion" connection scoped to the Codesplosion page. Companies live under Prospects and Contracts; see `docs/build-plan.md`.
 - Client data (company-domain overrides, notes, email) never goes in the repo. Overrides live in `private/company-domains.json`.
 - Claude Code session logs are read for token counts only, never message content.
