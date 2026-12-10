@@ -1,0 +1,11 @@
+{
+  "name": "codesplosion-digest",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "hooks": "sh scripts/install-hooks.sh",
+    "test": "node --test --experimental-strip-types --no-warnings \"scripts/**/*.test.ts\"",
+    "check:secrets": "node --experimental-strip-types --no-warnings scripts/check-secrets.ts --all",
+    "verify": "npm run check:secrets && npm test"
+  }
+}

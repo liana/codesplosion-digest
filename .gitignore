@@ -1,0 +1,28 @@
+# Secrets, personal data and the handoff. Copied between machines by hand.
+private/
+
+# Environment files (an example file with placeholders is allowed)
+.env
+.env.*
+!.env.example
+
+# Databases
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Build and dependencies
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Worktrees for parallel lanes live beside the repo, but ignore any made inside it
+.worktrees/
+
+# OS and editor
+.DS_Store
+test-results/

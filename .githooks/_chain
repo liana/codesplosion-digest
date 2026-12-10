@@ -1,0 +1,14 @@
+#!/bin/sh
+# Runs the machine-wide hook with the same name, if one exists.
+# Setting this repo's core.hooksPath replaces the global one, so every hook git
+# would have run globally is passed through here and nothing is skipped.
+# Usage: _chain <hook-name> [args...]   (or invoked through a symlink named after the hook)
+name="$1"
+if [ "$(basename "$0")" != "_chain" ]; then name="$(basename "$0")"; else shift; fi
+global="$(git config --global core.hooksPath 2>/dev/null)"
+[ -z "$global" ] && global="$(git config --system core.hooksPath 2>/dev/null)"
+case "$global" in "~"*) global="$HOME${global#\~}" ;; esac
+if [ -n "$global" ] && [ -x "$global/$name" ]; then
+  exec "$global/$name" "$@"
+fi
+exit 0

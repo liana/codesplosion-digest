@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs the secret check, then hands off to any machine-wide hook of the same name.
+node --experimental-strip-types --no-warnings scripts/check-secrets.ts || exit 1
+exec "$(dirname "$0")/_chain" pre-commit "$@"
