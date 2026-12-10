@@ -32,7 +32,7 @@ Each section shows a compact status line when collapsed.
 - Past email threads: a Gmail search on each attendee's address, the last 5 threads by subject, date, opening line and link.
 - Company website: from the attendee's email domain, using the homepage's own description. Personal domains (gmail.com and similar) show no company.
 - Recent news: a news search on the company name. The source is chosen in the access checks (Google News search feeds are the first candidate).
-- Open items: unchecked action items in Notion meeting notes with the same attendees or company.
+- Open items: unchecked action items in Notion meeting notes with the same attendees or company, grouped by the note's Subject so Liana scans the group that fits the meeting (decided Dec 10).
 
 **Dossier brief:** a short "what you need to know" summary of 2 to 4 statements drawn only from that meeting's collected facts. See AI below.
 
@@ -66,7 +66,7 @@ Each section shows a compact status line when collapsed.
 
 ## Notion setup
 - The existing integration is renamed "Codesplosion Digest" and connected only to the Codesplosion page, so it sees that page and its children and nothing else. A search through it confirms the scope before use.
-- A Meeting Notes database under the Codesplosion page, created through the API: Meeting (title), Date, Attendees (emails), Company, Calendar event link.
+- A Meeting Notes database under the Codesplosion page (created Dec 10): Meeting (title), Date, Attendees (multi-select of emails), Company (select), Subject (select, one topic per note, since one company can have several), Calendar link.
 - A page template with an "Action items" checklist, added by hand (the API can't create templates). Every action item is a checkbox, so unchecked boxes are the open items.
 
 ## AI
