@@ -29,7 +29,7 @@ Each section shows a compact status line when collapsed.
 
 **Dossier facts** (all collected by code):
 - Attendees from the calendar event.
-- Past email threads: a Gmail search on each attendee's address, the last 5 threads by subject, date, opening line and link.
+- Past email threads: a Gmail search on each attendee's address, the last 5 threads by subject, date, opening line and link. The search covers the last 30 days by default; with nothing found, it widens to 90 days, then 365, and stops at the first window with threads (decided Dec 11).
 - Company: matched from the attendees' email domain to a company page title in Notion; exceptions live in `private/company-domains.json` (`"domain": "Company page title"`), edited by hand or through Claude Code, with no UI. Personal domains (gmail.com and similar) match no company.
 - Company website: the homepage's own description.
 - Recent news: a news search on the company name. The source is chosen in the access checks (Google News search feeds are the first candidate).
@@ -69,7 +69,6 @@ Each section shows a compact status line when collapsed.
   - AEC Business: `https://aec-business.com/feed/`
 - **Dropped Dec 10** (no feed the app can read): Business of Home articles (feed returns 404), Interior Design Magazine News and Innovation (section feeds return 404, the site feed is empty), DesignFiles Blog (the blog returns 404), Fierce Healthcare (refuses the app's user agent with 403), MobiHealthNews, The Rundown AI, Superintelligent, Superhuman AI, The Batch, The Neuron, and Claude product updates. Any of these that arrive under the Gmail label come back as inbox sources.
 - Rejected Dec 10: rss2json, a third-party proxy that duplicates the app's own feed parsing, and Exa, a paid semantic search API that would have AI pick the news.
-- Coverage gap: no source covers furniture-brand wholesale or multi-brand checkout yet. Any addition needs Liana's approval.
 
 ## Data sources
 
