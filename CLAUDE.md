@@ -34,8 +34,10 @@ Step 0 (workspace) and Phase 1 (PRD Modules A to D, locked Dec 10) done. Next: s
 - The news list keeps exactly the sources in `docs/build-plan.md`. Add none without the user's approval.
 
 ## How we build: one loop per slice
+**Approval in build sessions:** present the step's or slice's plan and write nothing until the user explicitly confirms the start. After that one confirmation, every file in that plan is written without asking per file. Stop and ask only for a change outside the approved plan, anything outward-facing (push, external service), or a failed gate.
+
 1. **Slice start** (Plan Mode, main session): run `/slice-start`. Contracts first: Zod types in `src/contracts` and Prisma models, committed on `main`.
-2. **Lanes** in parallel git worktrees, one branch each (`slice1/data`, `slice1/ui`, `slice1/tests`), each with a lane brief. Slices 1 and 2: the main session launches builders as subagents with worktree isolation. From slice 3: the user opens a `claude` session in each worktree.
+2. **Lanes** in git worktrees, one branch each, each with a lane brief. Slice 1: one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. Slice 2: a builder lane plus a separate tests lane (`slice2/build`, `slice2/tests`), because it writes to Google Tasks. Slices 1 and 2: the main session launches builders as subagents with worktree isolation. From slice 3: parallel data, UI and tests lanes, and the user opens a `claude` session in each worktree.
 
 | Lane | Owns | Never touches |
 |---|---|---|

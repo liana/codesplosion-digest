@@ -169,7 +169,7 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 
 **1. Slice start (main session, Plan Mode).** `/slice-start` reads the slice, then the contracts are written first: Zod types in `src/contracts` and Prisma models, committed on `main`. Contracts are the seam that lets lanes run in parallel without guessing each other's shapes.
 
-**2. Lanes in parallel worktrees.** Each lane has its own branch and worktree (`slice1/data`, `slice1/ui`, `slice1/tests`) and a lane brief. Slices 1 and 2: builders are subagents with worktree isolation, coordinated from the main session. From slice 3: Liana opens a `claude` session in each worktree (decided Dec 10).
+**2. Lanes in worktrees.** Each lane has its own branch and worktree and a lane brief. Slice 1 runs one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. Slice 2 adds a separate tests lane (`slice2/build`, `slice2/tests`) because it writes to Google Tasks. Slices 1 and 2: builders are subagents with worktree isolation, coordinated from the main session. From slice 3: parallel data, UI and tests lanes, and Liana opens a `claude` session in each worktree (decided Dec 10; lanes for slices 1 and 2 reduced Dec 11 to cut overhead). Each step's or slice's plan waits for Liana's explicit go-ahead to start; after it, files in the plan are written without per-file approval (decided Dec 11).
 
 | Lane | Owns | Never touches |
 |---|---|---|
