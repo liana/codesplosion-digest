@@ -15,12 +15,15 @@ Step 0 (workspace) and Phase 1 (PRD Modules A to D, locked Dec 10) done. Next: s
 ## Commands
 - `npm run verify`: secret check on every tracked file, then tests. Typecheck and lint join it when the app is scaffolded in slice 1. Run it before every commit and merge.
 - `npm test` · `npm run check:secrets`
+- `npm run setup:secrets`: hidden-input prompt that saves keys to `private/secrets.env`. Run it in a separate terminal; it refuses piped input.
+- `npm run check:google`: read-only Google access check. Signs in both accounts on 127.0.0.1:3000 and saves their refresh tokens; `--sign-in` redoes both.
 - `npm run hooks`: run once per clone. Installs the pre-commit secret check and passes every hook through to any machine-wide hooks.
 
 ## Hard rules
 - Secrets live only in `private/secrets.env`, entered through a hidden prompt. Never in chat, code, fixtures, docs or commit messages.
 - No repo file names the user's employer or where the app was developed. Fixtures use invented clients, people and emails.
 - Nothing is ever fetched from LinkedIn.
+- Google is two accounts on one OAuth client: the work account for Calendar and Tasks, the personal account for Gmail. The app reads only the Gmail labels listed in `docs/build-plan.md`.
 - Gmail and Calendar are read-only. Google Tasks has two writes: completing a task, and moving a due date at roll-forward. The app never sends or drafts mail.
 - Notion is read-only, through the "Codesplosion" connection scoped to the Codesplosion page. Companies live under Prospects and Contracts; see `docs/build-plan.md`.
 - Client data (company-domain overrides, notes, email) never goes in the repo. Overrides live in `private/company-domains.json`.

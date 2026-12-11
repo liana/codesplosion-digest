@@ -7,7 +7,7 @@ Codesplosion LLC is Liana's AI product engineering consultancy. Codesplosion Dig
 
 The app stands alone. It copies patterns from Sproutworks and daily-digest and imports nothing from either at runtime. It follows Liana's phased build process and coding conventions (ai-governance `core-standards/coding-conventions.md`), with KISS as the tiebreaker.
 
-**Accounts and secrets.** Every account is Liana's own: Google (info@codesplosion.com), Notion (the "Codesplosion" connection, read-only and scoped to the Codesplosion page), GitHub (liana) and the Anthropic API. All secrets live in `private/secrets.env`, gitignored and entered through a hidden prompt, never through chat. `private/` also holds the company-domain overrides, the mood export and the session handoff. `npm run pack:private` bundles it into one archive that Liana moves between machines by hand. Everything else is pushed to the private repo `liana/codesplosion-digest`. No repo file names her employer or where the app was developed.
+**Accounts and secrets.** Every account is Liana's own: Google (two accounts on one OAuth client: the work account, info@codesplosion.com, grants Calendar and Tasks; Liana's personal Gmail grants Gmail read, and the app reads only its 0.Codesplosion label and the sub-labels under it, plus the Newsletters/AI News, Newsletters/Healthcare News and Newsletters/Healthcare News/OOP labels), Notion (the "Codesplosion" connection, read-only and scoped to the Codesplosion page), GitHub (liana) and the Anthropic API. All secrets live in `private/secrets.env`, gitignored and entered through a hidden prompt, never through chat. `private/` also holds the company-domain overrides, the mood export and the session handoff. `npm run pack:private` bundles it into one archive that Liana moves between machines by hand. Everything else is pushed to the private repo `liana/codesplosion-digest`. No repo file names her employer or where the app was developed.
 
 ## Pages
 Top nav: **Today | AI | Healthcare | Home & Design**.
@@ -48,20 +48,26 @@ Each section shows a compact status line when collapsed.
 - **Healthcare:** healthcare, including healthcare AI and the TechCrunch biotech and health feed.
 - **Home & Design (added Dec 10):** interior design business operations, spatial and AI visualization tech, and trade procurement and e-commerce.
 - Format: the shared Industry/NewsView format (hero card, magazine grid, compact cards with a source-colored rule). Each item shows the feed's own title and summary, or an inbox issue's subject, sender and opening lines, with a link to the original. A podcast episode shows its title and summary and links to the episode.
-- Subscribed newsletters are read from the Gmail inbox by sender. Public sources come from their feeds. Platforms whose terms ban fetching appear as link-only entries.
-- Sources: exactly the combined list from daily-digest and Sproutworks, plus Claude product updates (`claude.com/resources/product-updates`, link-only; it has no feed). Add none without Liana's approval. The Market Pulse lane is dropped.
-- Home & Design sources (decided Dec 10), each read from its own RSS feed:
+- Every source is either a feed or a newsletter in the Gmail inbox. A source with neither is dropped; the app shows no link-only entries (decided Dec 10). Dropped sources can be added back later with Liana's approval.
+- Sources: the combined list from daily-digest and Sproutworks, narrowed by the access checks on Dec 10. Add none without Liana's approval. The Market Pulse lane is dropped.
+- **AI sources:** the newsletters under the Newsletters/AI News Gmail label (confirmed Dec 11: Superhuman, Superintelligence, The Rundown AI, Slow AI, Nate's Substack, AI Adopters Club, AI Tinkerers, DeepLearning.AI). These blogs don't arrive under the label and keep their feeds:
+  - Simon Willison: `https://simonwillison.net/atom/everything/`
+  - Zapier: `https://zapier.com/blog/feeds/latest/` (AI stories only)
+  - Claude Blog: `https://claude.com/blog/rss.xml`
+  - Paul Duvall: `https://www.paulmduvall.com/feed`
+- **Healthcare sources:** the newsletters under the Newsletters/Healthcare News and Newsletters/Healthcare News/OOP Gmail labels (added Dec 11), plus these feeds. A newsletter that has a feed is read from the feed only, so it never appears twice; Health Tech Nerds arrives both ways.
+  - STAT Health Tech: `https://www.statnews.com/category/health-tech/feed/`
+  - TechCrunch Biotech & Health: `https://techcrunch.com/category/biotech-health/feed/`
+  - Health Tech Nerds: `https://rss.beehiiv.com/feeds/oGv2IhXu3d.xml`
+- **Home & Design sources** (decided Dec 10), each read from its own feed:
   - Interior Design Business Brief: `https://idbrief.substack.com/feed` (the Substack JSON endpoint duplicates it and is not used)
-  - Business of Home: `https://businessofhome.com/feed`
   - Business of Home Podcast: `https://feeds.simplecast.com/FMUd4fE9`
-  - Interior Design Magazine News: `https://www.interiordesign.net/news/feed/`
-  - Interior Design Magazine Innovation: `https://www.interiordesign.net/innovation/feed/`
   - Studio Designer Blog: `https://www.studiodesigner.com/blog/feed/`
-  - DesignFiles Blog: `https://designfiles.co/blog/feed/`
-  - Houzz Blog: `https://feeds.feedburner.com/houzz` (FeedBurner feeds often go stale; confirmed in the access checks)
+  - Houzz Blog: `https://feeds.feedburner.com/houzz`
   - Design Milk: `https://design-milk.com/feed/`
   - ArchDaily: `https://www.archdaily.com/feed`
   - AEC Business: `https://aec-business.com/feed/`
+- **Dropped Dec 10** (no feed the app can read): Business of Home articles (feed returns 404), Interior Design Magazine News and Innovation (section feeds return 404, the site feed is empty), DesignFiles Blog (the blog returns 404), Fierce Healthcare (refuses the app's user agent with 403), MobiHealthNews, The Rundown AI, Superintelligent, Superhuman AI, The Batch, The Neuron, and Claude product updates. Any of these that arrive under the Gmail label come back as inbox sources.
 - Rejected Dec 10: rss2json, a third-party proxy that duplicates the app's own feed parsing, and Exa, a paid semantic search API that would have AI pick the news.
 - Coverage gap: no source covers furniture-brand wholesale or multi-brand checkout yet. Any addition needs Liana's approval.
 
@@ -70,7 +76,7 @@ Each section shows a compact status line when collapsed.
 | Source | Access | Feeds |
 |---|---|---|
 | Google Calendar | OAuth, `calendar.readonly` | Dossiers, accordion timing |
-| Gmail | OAuth, `gmail.readonly` | Inbox newsletters, dossier threads |
+| Gmail | OAuth, `gmail.readonly`, personal account, four labels only | Inbox newsletters, dossier threads (0.Codesplosion and its sub-labels) |
 | Google Tasks | OAuth, `tasks` (two writes: completing a task and moving due dates) | Tasks, roll-forward, shipped log |
 | Notion | "Codesplosion" connection, read-only, shared only with the Codesplosion page | Companies, stage, subject pages, open items |
 | Public feeds and pages | Small fetch helper: one request per source per refresh, timeout, caching headers, clear user agent, LinkedIn blocked | Newsletter pages, company descriptions, news |
@@ -126,7 +132,7 @@ Models change often, so nothing in the app names a model except one tier map.
 ## Configuration (data over code, in `src/config`)
 - Work hours: 8:30 AM to 4:30 PM, Monday to Friday. Business days skip weekends only.
 - Accordion rules: shutdown time, work hours, dossier collapse after the last meeting.
-- News sources: name, lane (AI, Healthcare, Home & Design), access type (feed, inbox sender, link only), URL.
+- News sources: name, lane (AI, Healthcare, Home & Design), access type (feed or inbox label), URL.
 - AI tasks: each task's tier; the tier map (model IDs and prices); the weekly budget.
 - Fallback weather city.
 - Notion read limits: subject pages edited in the last 60 days, 5 email threads per brief.

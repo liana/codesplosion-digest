@@ -152,7 +152,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 |---|---|---|
 | The user shall read three pages: AI, Healthcare, and Home & Design | Each client's industry has its own reading | 4 |
 | The user shall see each item's own title and summary, or a newsletter's subject, sender and opening lines, linked to the original | Items appear as their publishers wrote them | 4 |
-| The user shall see a link-only entry for each source whose terms ban fetching | Those sources stay reachable within their terms | 4 |
+| The user shall see items only from sources the app reads in full, a feed or a newsletter in the inbox | Every entry carries its own title and summary, so the page reads without opening another site | 4 |
 | The user shall see a flag on any source with nothing published in 30 days | A dead feed gets noticed | 4 |
 
 ### Out of scope

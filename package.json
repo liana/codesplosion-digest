@@ -6,6 +6,8 @@
     "hooks": "sh scripts/install-hooks.sh",
     "test": "node --test --experimental-strip-types --no-warnings \"scripts/**/*.test.ts\"",
     "check:secrets": "node --experimental-strip-types --no-warnings scripts/check-secrets.ts --all",
-    "verify": "npm run check:secrets && npm test"
+    "verify": "npm run check:secrets && npm test",
+    "setup:secrets": "node --experimental-strip-types --no-warnings scripts/setup-secrets.ts",
+    "check:google": "node --experimental-strip-types --no-warnings scripts/check-google.ts"
   }
 }
