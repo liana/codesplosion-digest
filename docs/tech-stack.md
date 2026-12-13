@@ -12,7 +12,7 @@ Every version is pinned exactly in `package.json`, with no caret, so a fresh ins
 |---|---|---|
 | Next.js (App Router) and `eslint-config-next` | 16.5.1 | The Today page loads its data on first open, so server components call services directly. Tokens stay on the server, and pages and API routes run as one process |
 | React and `react-dom` | 19.3.1 | Ships with Next |
-| Prisma, `@prisma/client` and `@prisma/adapter-libsql` | 7.10.1 | The app keeps a few small tables (moods, AI calls, dossier cache, task state, KPI records), and Prisma gives them a typed client and forward-only migrations. npm's `latest` tag for `prisma` points at an 8.0 release candidate, so the stable 7.10.1 is pinned by hand |
+| Prisma, `@prisma/client` and `@prisma/adapter-libsql` | 7.10.1 | The app keeps a few small tables (moods, AI calls, briefs, cached news, KPI records), and Prisma gives them a typed client and forward-only migrations. npm's `latest` tag for `prisma` points at an 8.0 release candidate, so the stable 7.10.1 is pinned by hand |
 | `@libsql/client` | 0.18.0 | The SQLite driver behind the Prisma adapter. One local file, nothing to host |
 | Zod | 4.6.7 | The contracts in `src/contracts`, API route validation and the AI output schemas |
 | `@anthropic-ai/sdk` | 1.20.0 | Typed responses, the timeout, the single retry and the token counts used for cost logging, all in one gateway. Imported only in `src/lib/ai/` |

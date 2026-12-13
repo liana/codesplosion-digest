@@ -1,0 +1,203 @@
+// Codesplosion Digest schema. Locked in step 4 (Dec 13, 2026). Migrations are forward-only.
+// Calendar days are stored as local "YYYY-MM-DD" strings: the app runs in one time zone, and a
+// string day never shifts across midnight UTC. Instants (start, finish, accepted) are DateTime.
+// Derived values (the daily mood score, KPI rates, weekly spend) are computed at read time, never stored.
+// Facts read live from accounts (tasks, attendees, threads, open items, company news) are not stored.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ── Context banner ─────────────────────────────────────────
+
+// Scale 1 to 6: Scream, Awful, Rough, Okay, Good, Amazing. Null means no check-in.
+// The daily score is the average of morning and evening, or whichever one exists.
+model MoodEntry {
+  id        String   @id @default(cuid())
+  date      String   @unique
+  morning   Int?
+  evening   Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum DailyContentKind {
+  QUOTE
+  HOROSCOPE
+}
+
+// One quote and one horoscope per day, so every refresh that day shows the same text.
+model DailyContent {
+  id        String           @id @default(cuid())
+  date      String
+  kind      DailyContentKind
+  text      String
+  author    String? // quote author, always shown
+  url       String? // horoscope "Read more" link
+  fetchedAt DateTime         @default(now())
+
+  @@unique([date, kind])
+}
+
+// ── Refresh and sources ────────────────────────────────────
+
+enum RefreshScope {
+  TODAY // the whole Today page, from open to a full stack
+  CONTEXT
+  DOSSIERS
+  TASKS
+  PULSE
+  SHUTDOWN
+  NEWS_AI
+  NEWS_HEALTHCARE
+  NEWS_HOME_DESIGN
+}
+
+// Feeds "last refreshed" on each section and the morning refresh time KPI.
+model RefreshRun {
+  id         String       @id @default(cuid())
+  scope      RefreshScope
+  date       String
+  startedAt  DateTime     @default(now())
+  finishedAt DateTime?
+  failures   Json         @default("[]") // [{ source, message }], shown as a plain message
+}
+
+// One row per news source in src/config. Feeds the 30-day stale flag and the freshness KPI.
+model SourceStatus {
+  sourceId        String    @id
+  lastPublishedAt DateTime?
+  lastCheckedAt   DateTime
+  lastError       String?
+}
+
+enum NewsLane {
+  AI
+  HEALTHCARE
+  HOME_DESIGN
+}
+
+enum NewsAccess {
+  FEED
+  INBOX
+}
+
+// Items as their publishers wrote them. Kept between refreshes so a page opens without refetching.
+model NewsItem {
+  id          String     @id @default(cuid())
+  sourceId    String
+  lane        NewsLane
+  access      NewsAccess
+  title       String // feed title, or the newsletter's subject
+  summary     String // feed summary, or the newsletter's opening lines
+  sender      String? // inbox issues only
+  url         String     @unique // the original, or the Gmail message link
+  publishedAt DateTime
+  fetchedAt   DateTime   @default(now())
+
+  @@index([lane, publishedAt])
+}
+
+// ── Dossiers ───────────────────────────────────────────────
+
+// One row per meeting with another attendee per day. Facts are read live; this row records readiness.
+model Dossier {
+  id              String    @id @default(cuid())
+  calendarEventId String
+  date            String
+  title           String
+  startsAt        DateTime
+  factsReadyAt    DateTime? // KPI: ready by the meeting start
+
+  @@unique([calendarEventId, date])
+}
+
+// A brief that passed the quote check. A new email or note changes the input hash, which triggers a rerun.
+model Brief {
+  id              String   @id @default(cuid())
+  inputHash       String   @unique
+  calendarEventId String
+  date            String
+  statements      Json // BriefStatement[] from src/contracts/ai.ts, survivors only
+  aiCall          AiCall   @relation(fields: [aiCallId], references: [id])
+  aiCallId        String   @unique
+  createdAt       DateTime @default(now())
+
+  @@index([calendarEventId, date])
+}
+
+// ── Shutdown and priority ──────────────────────────────────
+
+model Day {
+  id              String    @id @default(cuid())
+  date            String    @unique
+  shippedNote     String? // the line the user adds to what shipped
+  shutdownAt      DateTime? // KPI: workdays that end with shutdown completed
+  rolledForwardAt DateTime?
+}
+
+// One per day it applies to. Saved only once the user accepts or types it.
+model Priority {
+  id             String    @id @default(cuid())
+  forDate        String    @unique // the morning it opens on
+  draftText      String?
+  draftCitations Json? // PriorityCitation[], every one passed the ID check
+  draftAiCall    AiCall?   @relation(fields: [draftAiCallId], references: [id])
+  draftAiCallId  String?   @unique
+  text           String? // what the user accepted or typed
+  acceptedAt     DateTime? // KPI: set before forDate begins
+}
+
+// ── AI call log ────────────────────────────────────────────
+
+enum AiTask {
+  DOSSIER_BRIEF
+  TOMORROW_PRIORITY
+}
+
+// App tasks may use only these two tiers. `deep` exists for Claude Code work, never the app.
+enum AiTier {
+  FAST
+  BALANCED
+}
+
+enum AiOutcome {
+  OK
+  BUDGET_REFUSED // never reached the API; tokens and cost are zero
+  API_ERROR // network, 429 or 5xx after the one retry
+  AUTH_ERROR
+  REFUSAL
+  MAX_TOKENS
+  SCHEMA_FAIL
+  QUOTE_FAIL // no statement survived
+  ID_FAIL // no valid citation
+}
+
+// Every call, including refused ones. Weekly spend, Pulse by tier and the AI KPIs read from here.
+model AiCall {
+  id                 String    @id @default(cuid())
+  task               AiTask
+  tier               AiTier
+  model              String
+  effort             String
+  promptVersion      String
+  inputHash          String
+  inputTokens        Int       @default(0)
+  outputTokens       Int       @default(0)
+  costMicroUsd       Int       @default(0) // integer micro-dollars, no float rounding
+  latencyMs          Int       @default(0)
+  outcome            AiOutcome
+  statementsReturned Int? // brief only
+  statementsKept     Int? // brief only, after the quote check
+  createdAt          DateTime  @default(now())
+  brief              Brief?
+  priority           Priority?
+
+  @@index([createdAt])
+  @@index([inputHash])
+}

@@ -26,3 +26,6 @@ next-env.d.ts
 # OS and editor
 .DS_Store
 test-results/
+
+# Generated Prisma client (created by prisma generate)
+src/generated/

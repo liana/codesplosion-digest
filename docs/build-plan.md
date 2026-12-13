@@ -32,7 +32,7 @@ Each section shows a compact status line when collapsed.
 - Past email threads: a Gmail search on each attendee's address, the last 5 threads by subject, date, opening line and link. The search covers the last 30 days by default; with nothing found, it widens to 90 days, then 365, and stops at the first window with threads (decided Dec 11).
 - Company: matched from the attendees' email domain to a company page title in Notion; exceptions live in `private/company-domains.json` (`"domain": "Company page title"`), edited by hand or through Claude Code, with no UI. Personal domains (gmail.com and similar) match no company.
 - Company website: the homepage's own description.
-- Recent news: a news search on the company name. The source is chosen in the access checks (Google News search feeds are the first candidate).
+- Recent news: a news search feed on the company name first, then newsletter issues under the Newsletters labels that name the company (decided Dec 13).
 - Stage: **Prospect** or **Contract**, from the company page's parent in Notion.
 - Open items: unchecked checkboxes on the company's subject pages, grouped by subject page title, each linking to its page (decided Dec 10).
 
@@ -115,7 +115,9 @@ How the output is confirmed:
 - **Quote check (brief):** every statement quotes its source email or subject page verbatim. Code confirms the quote exists in that source and drops any statement that fails. Each statement links to its source.
 - **ID check (priority):** the draft cites a real task or meeting ID, and code confirms it exists. Liana edits or accepts it before it's saved.
 - **Evals:** invented meeting histories and invented days with known good answers. `npm run eval` scores each model; results go in `DECISIONS.md` before any model or prompt change ships.
-- **Limits:** one gateway (`src/lib/ai/`, the only module that imports the SDK, enforced by a lint rule), single-shot calls with no tools, a timeout, one retry. Every call is logged with tokens and cost. A weekly cap of **$1.50** refuses calls past it, so dossiers show facts only until it resets. Evals measure cost per brief, since subject pages can run long; if the cap is too tight for a normal week, Liana sees the numbers before any change.
+- **Limits:** one gateway (`src/lib/ai/`, the only module that imports the SDK, enforced by a lint rule), single-shot calls with no tools, a timeout, one retry. Every call is logged with tokens and cost. A weekly cap of **$1.50** refuses calls past it, so dossiers show facts only until it resets at midnight Monday local time (decided Dec 13). Evals measure cost per brief, since subject pages can run long; if the cap is too tight for a normal week, Liana sees the numbers before any change.
+- **No refusal fallback (decided Dec 13):** a refused brief costs only the summary, and the facts stay on screen.
+- **Eval bar (decided Dec 13):** a task moves from `fast` to `balanced` only when `fast` misses the bar: at least 3 in 4 brief statements surviving the quote check, every priority passing the ID check, and agreement with the expected answers. Details in `docs/ai-guidelines.md`.
 - **Untrusted input:** email and feed text can carry instructions. The model has no tools, so the worst it can produce is a bad brief, which the quote check catches.
 
 ### Model tiers (decided Dec 10)
@@ -154,7 +156,7 @@ Models change often, so nothing in the app names a model except one tier map.
    - The dossier news source; stoic-quotes.com and Astrostyle terms; Open-Meteo.
    - `npm run setup:secrets` (hidden-input prompts) built here so the checks can store keys.
 3. **Tech stack and AI guidelines docs.** Next.js App Router, Prisma with SQLite (libsql), Zod, the Sproutworks CSS tokens. Google and Notion over plain REST with a small auth library; each dependency evaluated before install.
-4. **Schema, contracts (Zod), AI output schemas, README.**
+4. **Schema, contracts (Zod), AI output schemas, README (done Dec 13):** `prisma/schema.prisma`, `src/contracts/`, `README.md`.
 5. **Slices**, each approved up front and built end to end:
    1. **Shell and context banner:** nav, the accordion shell on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
    2. **Google sign-in, Tasks and Shutdown:** the smallest end-to-end test of Google sign-in, including both writes. The priority field starts empty to type until the gateway lands in slice 3.

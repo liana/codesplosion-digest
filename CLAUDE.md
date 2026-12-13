@@ -3,7 +3,7 @@
 Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over an accordion work stack (top priority, meeting dossiers, Google Tasks, pulse for Anthropic, Claude Code context and GitHub, shutdown). Three newsletter pages: AI, Healthcare and Home & Design.
 
 ## Status
-Steps 0 to 3 done: workspace, PRD Modules A to D (locked Dec 10), access checks, and the tech stack and AI guidelines docs (Dec 13). Next: step 4, schema, contracts and README. The current state and open loops are in `private/session_handoff.md`.
+Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks, the tech stack and AI guidelines docs, and the schema, contracts and README (Dec 13). Next: slice 1, shell and context banner. The current state and open loops are in `private/session_handoff.md`.
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
@@ -12,6 +12,7 @@ Steps 0 to 3 done: workspace, PRD Modules A to D (locked Dec 10), access checks,
 - `docs/tech-stack.md`: pinned packages and why, what was deliberately left out, the `src/` tree with lane ownership. No install outside it without the user's approval.
 - `docs/ai-guidelines.md`: the two AI tasks, verification gates, error contract, budget (resets Monday), evals.
 - `docs/templates/lane-brief.md`: the brief every lane builder gets.
+- `prisma/schema.prisma` and `src/contracts/`: the data contracts (locked Dec 13). Days are `"YYYY-MM-DD"` strings; derived values are computed at read time.
 - `private/`: secrets (`secrets.env`), personal data and the handoff. Gitignored, copied between machines by hand.
 
 ## Commands
