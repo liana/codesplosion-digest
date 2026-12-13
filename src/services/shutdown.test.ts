@@ -10,7 +10,7 @@ import { getShutdownSection, saveShippedNote, shutdownNow } from "./shutdown.ts"
 const friday = new Date(2026, 11, 11, 16, 30);
 const commit: Commit = { repo: "demo-repo", sha: "abc1234", message: "Add the export job", url: "https://git.example/demo-repo/abc1234", at: "2026-12-11T09:00:00-05:00" };
 
-test("what shipped lists today's completed tasks and commits; unfinished counts open tasks due today or earlier", async () => {
+test("what shipped lists today's completed tasks and commits; unfinished counts only the dated open tasks due today or earlier (undated ones are not moved)", async () => {
   const { db, cleanup } = await tempDb();
   try {
     const { client } = fakeTasksClient([task("a", "2026-12-11", "2026-12-11"), task("b", "2026-12-11"), task("c", "2026-12-09"), task("d", "2026-12-14"), task("e", null)]);

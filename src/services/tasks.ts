@@ -40,16 +40,18 @@ export function readTasks(client: TasksClient, date: string): Promise<Read> {
   return read;
 }
 
-// Unfinished with a date on or before `date`.
+// Unfinished with a date on or before `date`: the tasks roll-forward moves. An undated task never qualifies.
 export const isUnfinished = (t: RawTask, date: string): t is RawTask & { due: string } => t.completedOn === null && t.due !== null && t.due <= date;
 
-// Unfinished tasks due today or earlier, plus tasks completed today. A task with no due date doesn't appear.
+// Unfinished tasks due today or earlier or with no due date, plus tasks completed today. Dated unfinished tasks come first
+// (oldest due first, so overdue leads), then undated ones, then tasks completed today.
 // A missing or revoked token becomes a section failure; the other sections still load.
 export async function getTasksSection(_db: Db, now: Date, client: TasksClient = getTasksClient()): Promise<Section<"tasks">> {
   const date = dayKey(now);
   const { raw, failure } = await readTasks(client, date);
-  const shown = raw.filter((t): t is RawTask & { due: string } => t.due !== null && (isUnfinished(t, date) || t.completedOn === date));
-  const ordered = [...shown.filter((t) => t.completedOn === null), ...shown.filter((t) => t.completedOn !== null)];
+  const open = raw.filter((t) => t.completedOn === null && (t.due === null || t.due <= date));
+  const dated = open.filter((t) => t.due !== null).sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0));
+  const ordered = [...dated, ...open.filter((t) => t.due === null), ...raw.filter((t) => t.completedOn === date)];
   return {
     data: ordered.map((t) => ({ id: t.id, title: t.title, due: t.due, completed: t.completedOn !== null })),
     status: { scope: "TASKS", refreshedAt: failure ? null : now.toISOString(), failures: failure ? [failure] : [] },
@@ -70,9 +72,10 @@ export async function completeTask(client: TasksClient, taskId: string): Promise
   }
 }
 
-// Write 2 of 2: every unfinished task due on or before `date` moves to the next business day; records Day.rolledForwardAt.
+// Write 2 of 2: every unfinished dated task due on or before `date` moves to the next business day; records Day.rolledForwardAt.
 // Moves one task at a time. If a move fails, the error goes up and rolledForwardAt stays unset; a retry finds only the tasks
 // that didn't move, because the moved ones are no longer due on or before `date`. A second run after success moves nothing.
+// An undated task is never touched.
 export async function rollForward(db: Db, client: TasksClient, date: string, now: Date): Promise<{ moved: number; to: string }> {
   assertNotFuture(date, now);
   const to = nextBusinessDay(date);

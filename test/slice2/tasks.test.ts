@@ -78,7 +78,7 @@ test("completing a task calls complete once and nothing else", async () => {
   assert.deepEqual(client.calls, [{ op: "complete", taskId: "t1" }]);
 });
 
-test("today's tasks are overdue and due-today unfinished plus completed today, with due kept as-is and no undated tasks", async () => {
+test("today's tasks are overdue and due-today unfinished plus completed today, with due kept as-is, and undated unfinished tasks too", async () => {
   const t = await tempDb();
   try {
     const client = new StubClient(
@@ -88,7 +88,9 @@ test("today's tasks are overdue and due-today unfinished plus completed today, w
     const section = await getTasksSection(t.db, at(FRI), client);
     assert.deepEqual(client.calls.filter((c) => c.op === "list"), [{ op: "list", dueOnOrBefore: FRI, completedOn: FRI }]);
     const byId = new Map(section.data.map((x) => [x.id, x]));
-    assert.deepEqual([...byId.keys()].sort(), ["finished", "overdue", "today"]);
+    assert.deepEqual([...byId.keys()].sort(), ["finished", "overdue", "today", "undated"]);
+    assert.equal(byId.get("undated")?.due, null);
+    assert.equal(byId.get("undated")?.completed, false);
     assert.equal(byId.get("overdue")?.due, "2026-12-09");
     assert.equal(byId.get("overdue")?.completed, false);
     assert.equal(byId.get("today")?.completed, false);

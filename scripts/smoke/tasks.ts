@@ -12,32 +12,36 @@ export async function tasks(ctx: SmokeContext) {
 
   // Stub Google holds: 4 open due today or earlier (one overdue, one whose write fails), 1 done today, plus a task with no date and one due later.
   let { page, context } = await ctx.open(ctx.at(10, 15));
-  ctx.step("today's tasks come from Google Tasks: due today or earlier, plus done today, none undated");
+  ctx.step("today's tasks come from Google Tasks: due today or earlier or undated, plus done today");
   await page.getByText("Send the invoice reminder").waitFor();
   for (const title of ["Draft the sprint demo outline", "Update the pilot pricing sheet", "Book the offsite venue", "Reply about the data export"]) {
     await page.getByText(title).waitFor();
   }
-  assert.equal(await page.getByText("Someday shelf project").count(), 0);
+  await page.getByText("Someday shelf project").waitFor();
+  const order = await page.locator("[data-task] label span").allTextContents();
+  assert.ok(order.indexOf("Update the pilot pricing sheet") < order.indexOf("Send the invoice reminder"), "overdue leads the dated tasks");
+  assert.ok(order.indexOf("Book the offsite venue") < order.indexOf("Someday shelf project"), "undated tasks follow the dated ones");
+  assert.ok(order.indexOf("Someday shelf project") < order.indexOf("Reply about the data export"), "done tasks come last");
   assert.equal(await page.getByText("Plan the spring workshop").count(), 0);
   await page.getByText(/overdue, due/).waitFor();
-  assert.match((await count(page).textContent()) ?? "", /1 of 5 done/);
+  assert.match((await count(page).textContent()) ?? "", /1 of 6 done/);
   ctx.ok();
 
   ctx.step("a failed write rolls the checkbox back and names the failure");
   await box(page, "s-fail").click();
   await page.getByRole("alert").filter({ hasText: /"Book the offsite venue" wasn't marked done/ }).waitFor();
   assert.equal(await box(page, "s-fail").isChecked(), false);
-  assert.match((await count(page).textContent()) ?? "", /1 of 5 done/);
+  assert.match((await count(page).textContent()) ?? "", /1 of 6 done/);
   ctx.ok();
 
   ctx.step("checking off a task completes it in Google and it stays done after a reload");
   await box(page, "s-draft").click();
-  await page.waitForFunction(() => /2 of 5 done/.test(document.body.textContent ?? ""));
+  await page.waitForFunction(() => /2 of 6 done/.test(document.body.textContent ?? ""));
   await page.reload();
   await page.getByText("Send the invoice reminder").waitFor();
   assert.equal(await box(page, "s-draft").isChecked(), true);
   assert.equal(await box(page, "s-draft").isDisabled(), true);
-  assert.match((await count(page).textContent()) ?? "", /2 of 5 done/);
+  assert.match((await count(page).textContent()) ?? "", /2 of 6 done/);
   ctx.ok();
 
   ctx.step("the priority card edits and saves, and keeps it after a reload");
@@ -65,14 +69,15 @@ export async function tasks(ctx: SmokeContext) {
   assert.equal(await page.getByLabel("Add a line about what shipped").inputValue(), "Wrapped the demo outline");
   ctx.ok();
 
-  ctx.step(`roll-forward moves the 3 unfinished tasks to ${next}`);
-  await page.getByRole("button", { name: `Move 3 tasks to ${next}` }).click();
-  await page.getByText(/Unfinished tasks moved to/).waitFor();
-  await page.waitForFunction(() => /2 of 2 done/.test(document.body.textContent ?? ""));
+  ctx.step(`roll-forward moves the 3 dated tasks to ${next} and leaves the undated one`);
+  await page.getByRole("button", { name: `Move 3 dated tasks to ${next}` }).click();
+  await page.getByText(/Dated tasks moved to/).waitFor();
+  await page.waitForFunction(() => /2 of 3 done/.test(document.body.textContent ?? ""));
+  await page.getByText("Someday shelf project").waitFor(); // the undated task stays, unmoved
   assert.equal(await page.getByText("Send the invoice reminder").count(), 0);
   await page.reload();
   await page.getByText("What shipped today").waitFor();
-  await page.getByText(/Unfinished tasks moved to/).waitFor();
+  await page.getByText(/Dated tasks moved to/).waitFor();
   assert.equal(await page.getByText("Send the invoice reminder").count(), 0);
   ctx.ok();
 

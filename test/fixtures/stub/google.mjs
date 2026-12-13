@@ -7,7 +7,7 @@ const day = (offset) => {
 };
 const midnightUtc = (key) => `${key}T00:00:00.000Z`;
 
-// One task per case: open today, open today (checked off in the smoke), overdue, a write that Google refuses, done today, no date, later.
+// One task per case: open today, open today (checked off in the smoke), overdue, a write that Google refuses, done today, no date (shown after the dated ones, never moved), later.
 const tasks = [
   { id: "s-send", title: "Send the invoice reminder", status: "needsAction", due: midnightUtc(day(0)) },
   { id: "s-draft", title: "Draft the sprint demo outline", status: "needsAction", due: midnightUtc(day(0)) },
@@ -38,7 +38,8 @@ async function tasksApi(url, init) {
     const min = q.get("completedMin");
     const max = q.get("completedMax");
     const items = tasks.filter((t) => {
-      if (!showCompleted) return t.status !== "completed" && t.due && (!dueMax || t.due <= dueMax);
+      // Like Google: a dueMax filter drops undated tasks; without it they are returned.
+      if (!showCompleted) return t.status !== "completed" && (dueMax ? t.due && t.due <= dueMax : true);
       return t.status === "completed" && t.completed && (!min || t.completed >= min) && (!max || t.completed < max);
     });
     return json({ items });

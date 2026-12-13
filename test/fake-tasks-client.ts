@@ -1,4 +1,4 @@
-// An in-memory TasksClient for tests: the same list rules as the REST client, and a log of every call.
+// An in-memory TasksClient for tests: the same list rules as the REST client (open tasks that are undated or due on or before the day), and a log of every call.
 import type { RawTask, TasksClient } from "../src/contracts/tasks-client.ts";
 
 export function fakeTasksClient(initial: RawTask[]) {
@@ -8,7 +8,7 @@ export function fakeTasksClient(initial: RawTask[]) {
     async list({ dueOnOrBefore, completedOn }) {
       calls.push("list");
       return tasks
-        .filter((t) => (t.completedOn === null ? t.due !== null && t.due <= dueOnOrBefore : t.completedOn === completedOn))
+        .filter((t) => (t.completedOn === null ? t.due === null || t.due <= dueOnOrBefore : t.completedOn === completedOn))
         .map((t) => ({ ...t }));
     },
     async complete(id) {
