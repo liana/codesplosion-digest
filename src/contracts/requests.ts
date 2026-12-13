@@ -22,10 +22,5 @@ export const PriorityAccept = z.object({ forDate: DateKey, text: z.string().trim
 // and the refresh uses the fallback city. Numbers only, so a missing value is rejected, never read as 0.
 export const Coordinates = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 
-// Deprecated: GET /api/weather is being replaced by POST /api/refresh with coords. Delete once that route is gone.
-export const WeatherQuery = z
-  .object({ lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) })
-  .optional();
-
 // Every refresh is a POST (state-changing: it writes a RefreshRun and fetches sources).
 export const RefreshRequest = z.object({ scope: RefreshScope, coords: Coordinates.optional() });
