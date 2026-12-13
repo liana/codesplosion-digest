@@ -12,8 +12,11 @@ if (!fs.existsSync(path.join(repo, "private"))) {
   process.exit(1);
 }
 const out = privateArchivePath(repo, os.homedir(), dayKey(new Date()), process.argv[2]);
+process.umask(0o077); // the archive holds secrets: no access for anyone else, from the first byte
 fs.mkdirSync(path.dirname(out), { recursive: true });
 const r = spawnSync("tar", ["-czf", out, "-C", repo, "private"], { stdio: "inherit" });
-if (r.status !== 0) process.exit(r.status ?? 1);
-fs.chmodSync(out, 0o600); // it holds secrets
+if (r.status !== 0) {
+  fs.rmSync(out, { force: true }); // never leave a partial archive behind
+  process.exit(r.status ?? 1);
+}
 console.log(out);

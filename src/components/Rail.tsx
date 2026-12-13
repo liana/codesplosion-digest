@@ -1,7 +1,6 @@
 import type { TodayView } from "../contracts/views.ts";
-import { clockText } from "../lib/dates.ts";
 import { TODAY } from "../config/today.ts";
-import { minutesOf, minutesNow, hhmmText } from "../lib/dates.ts";
+import { clockText, hhmmText, minutesNow, minutesOf } from "../lib/dates.ts";
 import { dossierPast, shutdownOpen } from "../lib/workday.ts";
 import { Dossier } from "./Dossier.tsx";
 import { Shutdown } from "./Shutdown.tsx";

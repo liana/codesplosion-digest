@@ -15,6 +15,7 @@ type Props = {
   now: Date;
   expanded: boolean;
   moodError: string | null;
+  weatherSettled: boolean; // a refresh has finished, so no weather means it is unavailable
   onToggle: () => void;
   onMood: (date: string, slot: "morning" | "evening", value: number | null) => void;
 };
@@ -37,7 +38,7 @@ function Problems({ banner }: { banner: Banner }) {
   );
 }
 
-export function ContextBanner({ banner, now, expanded, moodError, onToggle, onMood }: Props) {
+export function ContextBanner({ banner, now, expanded, moodError, weatherSettled, onToggle, onMood }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const todayKey = dayKey(now);
   const sun = sunPosition(now);
@@ -83,7 +84,7 @@ export function ContextBanner({ banner, now, expanded, moodError, onToggle, onMo
               {weather.usedFallbackCity && <span className="set-city">set city</span>}
             </div>
           ) : (
-            <p className="pending">Loading weather…</p>
+            <p className="pending">{weatherSettled ? "Weather unavailable" : "Loading weather…"}</p>
           )}
           {quote && (
             <blockquote className="quote">

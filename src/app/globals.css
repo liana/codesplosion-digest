@@ -3,9 +3,9 @@
     --glasshouse: #F7F3EC; --frost: #FDFCF9; --moss: #1F2A22; --moss-soft: #4C5A50;
     --stem: #3C6E47; --stem-deep: #2C5435; --pollen: #E3B83B; --pollen-wash: #FBF1D3;
     --sky: #CFE3EC; --first-light: #F7DFAE; --line: #E7E0D3;
-    --display: "Bricolage Grotesque", system-ui, sans-serif;
-    --body: "Atkinson Hyperlegible Next", system-ui, sans-serif;
-    --mono: "Martian Mono", ui-monospace, monospace;
+    --display: var(--font-display), system-ui, sans-serif;
+    --body: var(--font-body), system-ui, sans-serif;
+    --mono: var(--font-mono), ui-monospace, monospace;
     --radius: 14px;
     --brief: #FBF6E9;
     --m1: #C9785F; --m2: #E2A98C; --m3: #F0D9B5; --m4: #DCE5D6; --m5: #8DB596; --m6: #3C6E47;

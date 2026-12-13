@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dayKey, localInstant, mondayOf, nextBusinessDay } from "./dates.ts";
+import { dayChanged, dayKey, localInstant, mondayOf, nextBusinessDay } from "./dates.ts";
 
 test("a day key is the local day, even just before and after midnight", () => {
   assert.equal(dayKey(new Date(2026, 11, 13, 23, 59)), "2026-12-13");
@@ -22,4 +22,10 @@ test("localInstant is an ISO instant for that local wall time", () => {
   const iso = localInstant("2026-12-14", "11:00");
   assert.match(iso, /^2026-12-14T11:00:00[+-]\d\d:\d\d$/);
   assert.equal(new Date(iso).getHours(), 11);
+});
+
+test("the day changes when the clock passes midnight, and only then", () => {
+  assert.equal(dayChanged("2026-12-14", new Date(2026, 11, 14, 23, 59)), false);
+  assert.equal(dayChanged("2026-12-14", new Date(2026, 11, 15, 0, 0)), true);
+  assert.equal(dayChanged("2026-12-14", new Date(2026, 11, 13, 12, 0)), true); // a clock set back also means stale data
 });

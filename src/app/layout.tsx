@@ -1,19 +1,17 @@
 import type { Metadata } from "next";
+import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque, Martian_Mono } from "next/font/google";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "Codesplosion Digest" };
 
-const FONTS =
-  "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Martian+Mono:wght@400;500&display=swap";
+// next/font downloads these at build time and serves them from this app, so pages make no third-party request.
+const display = Bricolage_Grotesque({ subsets: ["latin"], axes: ["opsz"], variable: "--font-display", display: "swap" }); // variable weight covers 500, 700 and 800
+const body = Atkinson_Hyperlegible_Next({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--font-body", display: "swap" });
+const mono = Martian_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href={FONTS} rel="stylesheet" />
-      </head>
+    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
       <body>{children}</body>
     </html>
   );
