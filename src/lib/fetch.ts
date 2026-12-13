@@ -34,6 +34,9 @@ function assertFetchable(url: URL): void {
   if (isPrivateHost(url.hostname)) throw new Error(`Refusing to fetch the local or private address ${normalizeHost(url.hostname)}.`);
 }
 
+// On a cross-host hop only these headers survive; everything else (authorization, cookie, x-api-key, anthropic-*) is dropped.
+const KEEP_ACROSS_HOSTS = new Set(["accept", "accept-language", "user-agent", "if-none-match", "if-modified-since"]);
+
 const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 
 export async function politeFetch(url: string, init: RequestInit = {}): Promise<Response> {
@@ -62,8 +65,7 @@ export async function politeFetch(url: string, init: RequestInit = {}): Promise<
       // A different host gets a plain GET and none of the caller's credentials.
       method = "GET";
       body = undefined;
-      headers.delete("authorization");
-      headers.delete("cookie");
+      for (const name of [...headers.keys()]) if (!KEEP_ACROSS_HOSTS.has(name)) headers.delete(name);
     } else if (res.status === 303) {
       method = "GET";
       body = undefined;

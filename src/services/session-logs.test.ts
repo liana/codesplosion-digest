@@ -16,7 +16,7 @@ test("the project label is the last segment of the decoded directory name", () =
 test("a line gives context size and billed tokens, and nothing else", () => {
   const line = JSON.stringify({ type: "assistant", sessionId: "s1", timestamp: "2026-12-16T15:00:00Z", message: { content: "secret", usage: { input_tokens: 10, cache_creation_input_tokens: 20, cache_read_input_tokens: 300, output_tokens: 4 } } });
   const e = extractUsage(line, "file", "p");
-  assert.deepEqual(e, { sessionId: "s1", project: "p", day: "2026-12-16", context: 330, billed: 34 });
+  assert.deepEqual(e, { dedupeKey: null, sessionId: "s1", project: "p", day: "2026-12-16", context: 330, billed: 34 });
   assert.ok(!JSON.stringify(e).includes("secret"));
 });
 
@@ -28,7 +28,7 @@ test("non-assistant lines are ignored and malformed ones are flagged without thr
 });
 
 test("thresholds, the largest session and project-day tokens use this week's entries only", () => {
-  const e = (sessionId: string, project: string, day: string, context: number, billed = 1) => ({ sessionId, project, day, context, billed });
+  const e = (sessionId: string, project: string, day: string, context: number, billed = 1) => ({ dedupeKey: null, sessionId, project, day, context, billed });
   const s = summarizeSessions(
     [e("a", "x", "2026-12-15", 100_000), e("a", "x", "2026-12-15", 210_000, 5), e("b", "x", "2026-12-16", 150_001), e("c", "y", "2026-12-16", 150_000), e("old", "x", "2026-12-13", 400_000, 9)],
     "2026-12-14",
@@ -72,13 +72,51 @@ test("an unreadable folder throws once, and an unreadable file is counted instea
   await assert.rejects(readSessionLogs(NOW, "/nonexistent-digest-logs"));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "digest-logs-test-"));
   try {
-    const bogus = path.join(dir, "-a-b", "dir.jsonl");
-    fs.mkdirSync(bogus, { recursive: true }); // a directory named like a log
+    const bogus = path.join(dir, "-a-b", "locked.jsonl");
+    fs.mkdirSync(path.dirname(bogus), { recursive: true });
+    fs.writeFileSync(bogus, "{}\n", { mode: 0o000 }); // a log we're not allowed to read
     fs.utimesSync(bogus, NOW, NOW);
     const { summary, skipped } = await readSessionLogs(NOW, dir);
     assert.equal(skipped, 1);
     assert.equal(summary.largest, null);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("repeated lines of one message count once; lines with no ids count normally", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "digest-logs-test-"));
+  try {
+    fs.mkdirSync(path.join(dir, "-a-dupes"));
+    const text = fs.readFileSync(path.join(import.meta.dirname, "../../test/fixtures/session-logs-dupes/dupes.jsonl"), "utf8").replaceAll("{{DAY}}", NOW.toISOString());
+    fs.writeFileSync(path.join(dir, "-a-dupes", "dupes.jsonl"), text);
+    fs.utimesSync(path.join(dir, "-a-dupes", "dupes.jsonl"), NOW, NOW);
+    const { summary } = await readSessionLogs(NOW, dir);
+    // msg_1 once (110) + msg_2 (220) + two id-less lines (3 each) = 336
+    assert.deepEqual(summary.byProjectDay, [{ project: "dupes", date: "2026-12-16", tokens: 336 }]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("symlinked logs are skipped, and oversized lines are counted as skipped", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "digest-logs-test-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "digest-logs-outside-"));
+  try {
+    const line = JSON.stringify({ type: "assistant", sessionId: "s", timestamp: NOW.toISOString(), message: { usage: { input_tokens: 5, output_tokens: 5 } } });
+    fs.writeFileSync(path.join(outside, "real.jsonl"), line + "\n");
+    fs.utimesSync(path.join(outside, "real.jsonl"), NOW, NOW);
+    fs.mkdirSync(path.join(dir, "-a-linked"));
+    fs.symlinkSync(path.join(outside, "real.jsonl"), path.join(dir, "-a-linked", "link.jsonl"));
+    fs.mkdirSync(path.join(dir, "-a-big"));
+    fs.writeFileSync(path.join(dir, "-a-big", "big.jsonl"), `${line}\n${"x".repeat(1024 * 1024 + 1)}\n`);
+    fs.utimesSync(path.join(dir, "-a-big", "big.jsonl"), NOW, NOW);
+    const { summary, skipped } = await readSessionLogs(NOW, dir);
+    assert.equal(summary.byProjectDay.some((r) => r.project === "linked"), false);
+    assert.deepEqual(summary.byProjectDay, [{ project: "big", date: "2026-12-16", tokens: 10 }]);
+    assert.equal(skipped, 1); // the long line; the symlink is not even opened
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
   }
 });
