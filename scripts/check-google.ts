@@ -8,6 +8,7 @@ import { execFile } from "node:child_process";
 import { parseEnv } from "./secrets-env.ts";
 import { readSecretsText, saveSecrets } from "./secrets-file.ts";
 import { GMAIL_LABELS, GOOGLE_ACCOUNTS, TASK_LISTS } from "../src/config/google.ts";
+import { tokenRequest as sharedTokenRequest } from "../src/lib/google/token.ts";
 import { base64url, isUnderLabel, missingScopes, pkcePair, senderOf, tally } from "./google-check-lib.ts";
 
 // Loopback only, and only until Google redirects back. Must match the redirect URI on the OAuth client.
@@ -41,16 +42,8 @@ const forceSignIn = process.argv.includes("--sign-in");
 
 // --- OAuth -------------------------------------------------------------------------------------
 
-async function tokenRequest(params: Record<string, string>): Promise<Record<string, string>> {
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: CLIENT_ID!, client_secret: CLIENT_SECRET!, ...params }),
-  });
-  const body = (await res.json()) as Record<string, string>;
-  if (!res.ok) throw new Error(`token endpoint ${res.status}: ${body.error ?? "unknown"} ${body.error_description ?? ""}`.trim());
-  return body;
-}
+// The token calls live in src/lib/google/token.ts, shared with the app.
+const tokenRequest = (params: Record<string, string>) => sharedTokenRequest(params, { clientId: CLIENT_ID!, clientSecret: CLIENT_SECRET! });
 
 // Waits for the one callback that carries our state, then closes the listener.
 function waitForCode(state: string): Promise<string> {
