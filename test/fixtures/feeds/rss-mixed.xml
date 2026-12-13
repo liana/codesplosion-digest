@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Example Wire</title>
+    <item>
+      <title>Clinic network pilots a voice scribe</title>
+      <link>https://news.example/clinic-voice-scribe</link>
+      <description><![CDATA[<p>Ten clinics tried a <strong>voice scribe</strong> for visit notes &amp; saved time.</p><p>Charting dropped by a third.</p><script>alert(1)</script><style>p{color:red}</style>]]></description>
+      <pubDate>Mon, 07 Dec 2026 15:00:00 GMT</pubDate>
+      <category>Health Tech</category>
+    </item>
+    <item>
+      <title>Escaped markup &amp; double-escaped summary</title>
+      <link>https://news.example/escaped</link>
+      <description>&amp;lt;p&amp;gt;Escaped twice, so tags must not survive.&amp;lt;/p&amp;gt;</description>
+      <pubDate>Sun, 06 Dec 2026 09:00:00 PST</pubDate>
+    </item>
+    <item>
+      <title>Posted by a plugin</title>
+      <link>https://news.example/plugin</link>
+      <description><![CDATA[<p>Short body about a plugin.</p><p>The post <a href="https://news.example/plugin">Posted by a plugin</a> appeared first on <a href="https://news.example">Example Wire</a>.</p>]]></description>
+      <pubDate>Sat, 05 Dec 2026 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Link with a script scheme</title>
+      <link>javascript:alert(1)</link>
+      <description>Dropped because its only link is not http.</description>
+      <pubDate>Fri, 04 Dec 2026 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Permalink only in the guid</title>
+      <guid isPermaLink="true">https://news.example/from-guid</guid>
+      <description>Found through the guid.</description>
+      <pubDate>Thu, 03 Dec 2026 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>Body only in content</title>
+      <link>https://news.example/content-only</link>
+      <content:encoded><![CDATA[<div><h2>Heading</h2><p>First paragraph.</p><p>Second paragraph.</p></div>]]></content:encoded>
+      <pubDate>Wed, 02 Dec 2026 09:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>A very long summary</title>
+      <link>https://news.example/long</link>
+      <description>The first sentence of a long summary is complete and carries enough detail to stand alone as the card text for readers. The second sentence goes on to describe a fictional study at a fictional hospital in considerable detail so that the whole text runs past the limit. The third sentence is never shown because it falls beyond the cut.</description>
+      <pubDate>Tue, 01 Dec 2026 09:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

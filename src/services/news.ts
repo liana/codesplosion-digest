@@ -1,15 +1,112 @@
-// Slice 4a (wave 1 stub). The three newsletter pages. 4a reads the FEED sources in src/config/news-sources.ts;
+// Slice 4a. The three newsletter pages. 4a reads the FEED sources in src/config/news-sources.ts;
 // 4b adds the INBOX sources. Items are stored as NewsItem rows so a page opens without refetching.
+import { NEWS, NEWS_SOURCES, type NewsSource } from "../config/news-sources.ts";
+import { dayKey } from "../lib/dates.ts";
 import type { Db } from "../lib/db.ts";
-import { NotBuilt } from "../lib/not-built.ts";
-import type { NewsLane, NewsPageView } from "../lib/view-types.ts";
+import { politeFetch } from "../lib/fetch.ts";
+import type { NewsLane, NewsPageView, SourceFailure } from "../lib/view-types.ts";
+import { parseNewsFeed, type ParsedItem } from "./feeds/parse.ts";
+
+type FeedSource = Extract<NewsSource, { access: "FEED" }>;
+
+const DAY_MS = 864e5;
+const MAX_PER_SOURCE = 30; // some feeds carry hundreds of episodes or posts; only the newest are stored
+
+const laneSources = (lane: NewsLane) => NEWS_SOURCES.filter((s) => s.lane === lane);
+const feedSources = (lane: NewsLane) => laneSources(lane).filter((s): s is FeedSource => s.access === "FEED");
+const scopeOf = (lane: NewsLane) => `NEWS_${lane}` as const;
+
+// Zapier-style sources keep only the stories in their categories.
+export function keepItems(source: FeedSource, items: ParsedItem[]): ParsedItem[] {
+  const only = source.onlyCategories;
+  if (!only) return items;
+  const wanted = only.map((c) => c.toLowerCase());
+  return items.filter((i) => i.categories.some((c) => wanted.includes(c.toLowerCase())));
+}
+
+async function readFeed(source: FeedSource, now: Date): Promise<ParsedItem[]> {
+  const res = await politeFetch(source.url);
+  if (!res.ok) throw new Error(`The feed answered ${res.status}.`);
+  const items = keepItems(source, parseNewsFeed(await res.text()));
+  // A publisher's clock can run ahead; an item never dates from the future.
+  return items.map((i) => (i.publishedAt && i.publishedAt > now ? { ...i, publishedAt: now } : i));
+}
+
+async function storeSource(db: Db, lane: NewsLane, source: FeedSource, items: ParsedItem[], now: Date): Promise<void> {
+  const dated = items.filter((i): i is ParsedItem & { publishedAt: Date } => i.publishedAt !== null).sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+  const cutoff = new Date(now.getTime() - NEWS.keepDays * DAY_MS);
+  for (const i of dated.filter((d) => d.publishedAt >= cutoff).slice(0, MAX_PER_SOURCE)) {
+    const data = { sourceId: source.id, lane, access: "FEED" as const, title: i.title, summary: i.summary, publishedAt: i.publishedAt };
+    await db.newsItem.upsert({ where: { url: i.url }, create: { ...data, url: i.url }, update: data });
+  }
+  const prior = await db.sourceStatus.findUnique({ where: { sourceId: source.id } });
+  const newest = [prior?.lastPublishedAt, dated[0]?.publishedAt].filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  const row = { lastPublishedAt: newest, lastCheckedAt: now, lastError: null };
+  await db.sourceStatus.upsert({ where: { sourceId: source.id }, create: { sourceId: source.id, ...row }, update: row });
+}
+
+async function recordFailure(db: Db, source: FeedSource, err: unknown, now: Date): Promise<void> {
+  const lastError = err instanceof Error ? err.message : String(err);
+  await db.sourceStatus.upsert({
+    where: { sourceId: source.id },
+    create: { sourceId: source.id, lastPublishedAt: null, lastCheckedAt: now, lastError },
+    update: { lastCheckedAt: now, lastError }, // the last good publish date stays
+  });
+}
 
 // The stored items for one lane, newest first, with stale sources flagged.
-export async function getNewsPage(_db: Db, lane: NewsLane, _now: Date): Promise<NewsPageView> {
-  throw new NotBuilt(`${lane} news page`);
+export async function getNewsPage(db: Db, lane: NewsLane, now: Date): Promise<NewsPageView> {
+  const sources = laneSources(lane);
+  const names = new Map(sources.map((s) => [s.id, s]));
+  const [rows, statuses, run] = await Promise.all([
+    db.newsItem.findMany({ where: { lane, sourceId: { in: sources.map((s) => s.id) } }, orderBy: [{ publishedAt: "desc" }, { id: "asc" }], take: NEWS.itemsPerPage }),
+    db.sourceStatus.findMany({ where: { sourceId: { in: sources.map((s) => s.id) } } }),
+    db.refreshRun.findFirst({ where: { scope: scopeOf(lane), finishedAt: { not: null } }, orderBy: { finishedAt: "desc" } }),
+  ]);
+  const last = new Map(statuses.map((s) => [s.sourceId, s.lastPublishedAt]));
+  return {
+    lane,
+    items: rows.map((r) => ({
+      id: r.id,
+      sourceId: r.sourceId,
+      sourceName: names.get(r.sourceId)?.name ?? r.sourceId,
+      access: r.access,
+      title: r.title,
+      summary: r.summary,
+      sender: r.sender,
+      url: r.url,
+      publishedAt: r.publishedAt.toISOString(),
+    })),
+    staleSources: feedSources(lane).flatMap((s) => {
+      const lastPublishedAt = last.get(s.id) ?? null;
+      const stale = !lastPublishedAt || now.getTime() - lastPublishedAt.getTime() > NEWS.staleDays * DAY_MS;
+      return stale ? [{ sourceId: s.id, name: s.name, lastPublishedAt: lastPublishedAt?.toISOString() ?? null }] : [];
+    }),
+    status: { scope: scopeOf(lane), refreshedAt: run?.finishedAt?.toISOString() ?? null, failures: (run?.failures as SourceFailure[] | undefined) ?? [] },
+  };
 }
 
 // Fetches each source in the lane once, stores new items and updates SourceStatus. Writes a RefreshRun.
-export async function refreshNews(_db: Db, lane: NewsLane, _now: Date): Promise<NewsPageView> {
-  throw new NotBuilt(`NEWS_${lane} refresh`);
+// One source failing never blocks the others; each failure is named in the section status.
+export async function refreshNews(db: Db, lane: NewsLane, now: Date): Promise<NewsPageView> {
+  const run = await db.refreshRun.create({ data: { scope: scopeOf(lane), date: dayKey(now), startedAt: now } });
+  const failures: SourceFailure[] = [];
+  try {
+    await Promise.all(
+      feedSources(lane).map(async (source) => {
+        try {
+          await storeSource(db, lane, source, await readFeed(source, now), now);
+        } catch (err) {
+          failures.push({ source: source.name, message: `${source.name} didn't load. Refresh to try again.` });
+          await recordFailure(db, source, err, now).catch(() => undefined);
+        }
+      }),
+    );
+    const order = new Map(feedSources(lane).map((s, i) => [s.name, i]));
+    failures.sort((a, b) => order.get(a.source)! - order.get(b.source)!);
+    await db.newsItem.deleteMany({ where: { lane, access: "FEED", publishedAt: { lt: new Date(now.getTime() - NEWS.keepDays * DAY_MS) } } });
+  } finally {
+    await db.refreshRun.update({ where: { id: run.id }, data: { finishedAt: now, failures } });
+  }
+  return getNewsPage(db, lane, now);
 }

@@ -1,11 +1,10 @@
-import { Header } from "../../components/Header.tsx";
-import { Placeholder } from "../../components/Placeholder.tsx";
+import { NewsView } from "../../components/news/NewsView.tsx";
+import { db } from "../../lib/db.ts";
+import { getNewsPage } from "../../services/news.ts";
 
-export default function Page() {
-  return (
-    <>
-      <Header current="/home-design" />
-      <Placeholder title="Home & Design" blurb="Interior design business, spatial and AI visualization, and trade procurement" />
-    </>
-  );
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const now = new Date();
+  return <NewsView initial={await getNewsPage(db, "HOME_DESIGN", now)} serverNow={now.toISOString()} />;
 }
