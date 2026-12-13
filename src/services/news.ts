@@ -1,46 +1,78 @@
 // Slice 4a. The three newsletter pages. 4a reads the FEED sources in src/config/news-sources.ts;
 // 4b adds the INBOX sources. Items are stored as NewsItem rows so a page opens without refetching.
-import { NEWS, NEWS_SOURCES, type NewsSource } from "../config/news-sources.ts";
+import { NEWS, NEWS_SOURCES } from "../config/news-sources.ts";
 import { dayKey } from "../lib/dates.ts";
 import type { Db } from "../lib/db.ts";
 import { politeFetch } from "../lib/fetch.ts";
 import type { NewsLane, NewsPageView, SourceFailure } from "../lib/view-types.ts";
 import { parseNewsFeed, type ParsedItem } from "./feeds/parse.ts";
-
-type FeedSource = Extract<NewsSource, { access: "FEED" }>;
+import { feedSources, type FeedSource } from "./feeds/sources.ts";
 
 const DAY_MS = 864e5;
-const MAX_PER_SOURCE = 30; // some feeds carry hundreds of episodes or posts; only the newest are stored
 
 const laneSources = (lane: NewsLane) => NEWS_SOURCES.filter((s) => s.lane === lane);
-const feedSources = (lane: NewsLane) => laneSources(lane).filter((s): s is FeedSource => s.access === "FEED");
 const scopeOf = (lane: NewsLane) => `NEWS_${lane}` as const;
 
-// Zapier-style sources keep only the stories in their categories.
-export function keepItems(source: FeedSource, items: ParsedItem[]): ParsedItem[] {
-  const only = source.onlyCategories;
-  if (!only) return items;
-  const wanted = only.map((c) => c.toLowerCase());
-  return items.filter((i) => i.categories.some((c) => wanted.includes(c.toLowerCase())));
+// A feed answer is read as a stream and abandoned once it passes NEWS.maxFeedBytes.
+async function readCapped(res: Response): Promise<string> {
+  const tooBig = () => new Error(`The feed is larger than ${NEWS.maxFeedBytes} bytes.`);
+  if (Number(res.headers.get("content-length")) > NEWS.maxFeedBytes) throw tooBig();
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let out = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return out + decoder.decode();
+    bytes += value.byteLength;
+    if (bytes > NEWS.maxFeedBytes) {
+      await reader.cancel().catch(() => undefined);
+      throw tooBig();
+    }
+    out += decoder.decode(value, { stream: true });
+  }
 }
+
+// An item dated more than a day ahead is a broken date, so it is skipped; clamping it would pass for a fresh publish.
+const FUTURE_SLACK_MS = DAY_MS;
+
+// Thrown when a feed has items and none of their dates can be read; the section names the source.
+export class UnreadableDates extends Error {}
 
 async function readFeed(source: FeedSource, now: Date): Promise<ParsedItem[]> {
   const res = await politeFetch(source.url);
   if (!res.ok) throw new Error(`The feed answered ${res.status}.`);
-  const items = keepItems(source, parseNewsFeed(await res.text()));
-  // A publisher's clock can run ahead; an item never dates from the future.
-  return items.map((i) => (i.publishedAt && i.publishedAt > now ? { ...i, publishedAt: now } : i));
+  // Zapier-style sources keep only the stories in their categories; the cap keeps the newest items.
+  const items = parseNewsFeed(await readCapped(res), { onlyCategories: source.onlyCategories, max: NEWS.maxPerSource });
+  if (items.length > 0 && items.every((i) => i.publishedAt === null)) throw new UnreadableDates(`${source.name} has items but no date could be read.`);
+  const limit = now.getTime() + FUTURE_SLACK_MS;
+  // A publisher's clock can run a little ahead; an item within a day never dates from the future.
+  return items
+    .filter((i) => !i.publishedAt || i.publishedAt.getTime() <= limit)
+    .map((i) => (i.publishedAt && i.publishedAt > now ? { ...i, publishedAt: now } : i));
 }
 
 async function storeSource(db: Db, lane: NewsLane, source: FeedSource, items: ParsedItem[], now: Date): Promise<void> {
   const dated = items.filter((i): i is ParsedItem & { publishedAt: Date } => i.publishedAt !== null).sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
   const cutoff = new Date(now.getTime() - NEWS.keepDays * DAY_MS);
-  for (const i of dated.filter((d) => d.publishedAt >= cutoff).slice(0, MAX_PER_SOURCE)) {
-    const data = { sourceId: source.id, lane, access: "FEED" as const, title: i.title, summary: i.summary, publishedAt: i.publishedAt };
-    await db.newsItem.upsert({ where: { url: i.url }, create: { ...data, url: i.url }, update: data });
+  const elsewhere = new Set<string>(); // urls that already belong to another source; never taken over, never counted here
+  for (const i of dated.filter((d) => d.publishedAt >= cutoff).slice(0, NEWS.maxPerSource)) {
+    const fresh = { title: i.title, summary: i.summary, publishedAt: i.publishedAt };
+    const existing = await db.newsItem.findUnique({ where: { url: i.url } });
+    if (existing && existing.sourceId !== source.id) { elsewhere.add(i.url); continue; }
+    if (existing) { await db.newsItem.update({ where: { url: i.url }, data: fresh }); continue; }
+    try {
+      await db.newsItem.create({ data: { ...fresh, url: i.url, sourceId: source.id, lane, access: "FEED" } });
+    } catch (err) {
+      // A source refreshing at the same moment may have created the row first.
+      const row = await db.newsItem.findUnique({ where: { url: i.url } });
+      if (!row) throw err;
+      if (row.sourceId !== source.id) elsewhere.add(i.url);
+    }
   }
   const prior = await db.sourceStatus.findUnique({ where: { sourceId: source.id } });
-  const newest = [prior?.lastPublishedAt, dated[0]?.publishedAt].filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  const newest = [prior?.lastPublishedAt, dated.find((d) => !elsewhere.has(d.url))?.publishedAt].filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
   const row = { lastPublishedAt: newest, lastCheckedAt: now, lastError: null };
   await db.sourceStatus.upsert({ where: { sourceId: source.id }, create: { sourceId: source.id, ...row }, update: row });
 }
@@ -97,7 +129,7 @@ export async function refreshNews(db: Db, lane: NewsLane, now: Date): Promise<Ne
         try {
           await storeSource(db, lane, source, await readFeed(source, now), now);
         } catch (err) {
-          failures.push({ source: source.name, message: `${source.name} didn't load. Refresh to try again.` });
+          failures.push({ source: source.name, message: err instanceof UnreadableDates ? `${source.name} has items with dates that can't be read.` : `${source.name} didn't load. Refresh to try again.` });
           await recordFailure(db, source, err, now).catch(() => undefined);
         }
       }),

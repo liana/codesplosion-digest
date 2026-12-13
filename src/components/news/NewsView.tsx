@@ -6,13 +6,14 @@ import { useClock } from "../../hooks/useClock.ts";
 import { useNewsPage } from "../../hooks/useNewsPage.ts";
 import { Header } from "../Header.tsx";
 import { Status } from "../Status.tsx";
+import type { KeySource } from "../../services/feeds/sources.ts";
 import { LANE_PAGES } from "./lanes.ts";
 import { NewsCard } from "./NewsCard.tsx";
 import { SourceKey } from "./SourceKey.tsx";
 
 const GRID_COUNT = 6;
 
-export function NewsView({ initial, serverNow }: { initial: NewsPageView; serverNow: string }) {
+export function NewsView({ initial, serverNow, sources }: { initial: NewsPageView; serverNow: string; sources: KeySource[] }) {
   const { page, refreshing, refresh } = useNewsPage(initial);
   const now = useClock(serverNow);
   const lane = LANE_PAGES[page.lane];
@@ -27,7 +28,7 @@ export function NewsView({ initial, serverNow }: { initial: NewsPageView; server
           <p className="label">{lane.kicker}</p>
           <h1>{lane.title}</h1>
           <p className="nv-blurb">{lane.blurb}</p>
-          <SourceKey page={page} />
+          <SourceKey page={page} sources={sources} />
           <Status status={page.status} />
         </section>
         {!hero ? (
