@@ -38,8 +38,8 @@ test("invalidate drops the cache, and a newly saved refresh token is used at onc
   let n = 0;
   const s = secrets();
   const provider = createTokenProvider("work", { doFetch: tokenFetch(calls, () => ok(++n)()), secret: s.secret, now: () => 0 });
-  await provider.get();
-  provider.invalidate();
+  const first = await provider.get();
+  provider.invalidate(first);
   await provider.get();
   assert.equal(calls.length, 2);
   s.map.GOOGLE_REFRESH_TOKEN_WORK = "invented-refresh-2";
@@ -70,4 +70,27 @@ test("routes answer sign-in needed with 401 and other Google errors with 502", a
   assert.match(((await signIn?.json()) as { error: string }).error, /npm run check:google -- --sign-in/);
   assert.equal(googleErrorResponse(new GoogleError("x"))?.status, 502);
   assert.equal(googleErrorResponse(new Error("other")), null);
+});
+
+test("two concurrent get() calls share one exchange", async () => {
+  const calls: URLSearchParams[] = [];
+  let n = 0;
+  const provider = createTokenProvider("work", { doFetch: tokenFetch(calls, () => ok(++n)()), secret: secrets().secret, now: () => 0 });
+  const [a, b] = await Promise.all([provider.get(), provider.get()]);
+  assert.equal(a, "access-1");
+  assert.equal(b, "access-1");
+  assert.equal(calls.length, 1);
+});
+
+test("invalidate(staleToken) clears only a cache that still holds that token", async () => {
+  const calls: URLSearchParams[] = [];
+  let n = 0;
+  const provider = createTokenProvider("work", { doFetch: tokenFetch(calls, () => ok(++n)()), secret: secrets().secret, now: () => 0 });
+  const stale = await provider.get(); // access-1
+  provider.invalidate(stale);
+  const fresh = await provider.get(); // access-2
+  assert.equal(fresh, "access-2");
+  provider.invalidate(stale); // a late 401 for the old token must not throw away the new one
+  assert.equal(await provider.get(), "access-2");
+  assert.equal(calls.length, 2);
 });

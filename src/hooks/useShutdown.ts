@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import type { Section } from "../lib/view-types.ts";
 import { postJson } from "./postJson.ts";
+import { runRollForward } from "./rollForwardFlow.ts";
 
 export function useShutdown(initial: Section<"shutdown">) {
   const [section, setSection] = useState(initial);
@@ -24,16 +25,12 @@ export function useShutdown(initial: Section<"shutdown">) {
     else setError(`The note didn't save. ${res.message}`);
   }, [date]);
 
-  // True once the tasks have moved.
-  const rollForward = useCallback(async (): Promise<boolean> => {
+  // Success or not, the task list and this card are read again. True once every task has moved.
+  const rollForward = useCallback(async (refreshTasks: () => Promise<void>): Promise<boolean> => {
     setError(null);
-    const res = await postJson("/api/tasks/roll-forward", { date });
-    if (!res.ok) {
-      setError(`The tasks didn't move. ${res.message}`);
-      return false;
-    }
-    await refresh();
-    return true;
+    const out = await runRollForward(() => postJson("/api/tasks/roll-forward", { date }), () => Promise.all([refreshTasks(), refresh()]).then(() => undefined));
+    setError(out.error);
+    return out.ok;
   }, [date, refresh]);
 
   const savePriority = useCallback(async (text: string) => {
@@ -47,10 +44,11 @@ export function useShutdown(initial: Section<"shutdown">) {
 
   const shutDown = useCallback(async () => {
     setError(null);
-    const res = await postJson("/api/shutdown", { date });
-    if (res.ok) patch({ shutdownAt: new Date().toISOString() });
-    else setError(`Shutdown didn't save. ${res.message}`);
-  }, [date]);
+    const res = await postJson<{ shutdownAt?: string }>("/api/shutdown", { date });
+    if (!res.ok) setError(`Shutdown didn't save. ${res.message}`);
+    else if (res.data.shutdownAt) patch({ shutdownAt: res.data.shutdownAt });
+    else await refresh();
+  }, [date, refresh]);
 
   return { section, error, refresh, saveNote, rollForward, savePriority, shutDown };
 }

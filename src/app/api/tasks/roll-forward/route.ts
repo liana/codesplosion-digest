@@ -3,6 +3,7 @@ import { parseBody } from "../../../../lib/api.ts";
 import { db } from "../../../../lib/db.ts";
 import { googleErrorResponse } from "../../../../lib/google/errors.ts";
 import { getTasksClient } from "../../../../lib/google/index.ts";
+import { futureDateResponse } from "../../../../lib/request-date.ts";
 import { rollForward } from "../../../../services/tasks.ts";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export async function POST(req: Request) {
   try {
     return Response.json(await rollForward(db, getTasksClient(), body.data.date, new Date()));
   } catch (err) {
-    const answer = googleErrorResponse(err);
+    const answer = futureDateResponse(err) ?? googleErrorResponse(err);
     if (answer) return answer;
     throw err;
   }

@@ -48,12 +48,12 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
     await Promise.all([refresh(), tasks.refresh(), shutdown.refresh()]);
   };
 
-  // A completed task also changes what shipped and the unfinished count; roll-forward also changes today's task list.
+  // A completed task also changes what shipped and the unfinished count; roll-forward refreshes both sections itself, even when it fails partway.
   const completeTask = async (id: string, title: string) => {
     if (await tasks.complete(id, title)) await shutdown.refresh();
   };
   const rollForward = async () => {
-    if (await shutdown.rollForward()) await tasks.refresh();
+    await shutdown.rollForward(tasks.refresh);
   };
 
   return (

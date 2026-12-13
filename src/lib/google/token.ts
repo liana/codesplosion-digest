@@ -48,7 +48,7 @@ export async function refreshAccessToken(
 
 export interface TokenProvider {
   get(): Promise<string>;
-  invalidate(): void; // drop the cached access token, after Google answered 401
+  invalidate(staleToken: string): void; // drop the cached access token, after Google answered 401 to it; a newer token stays
 }
 
 type ProviderDeps = { doFetch?: FetchFn; secret?: (key: string) => string | undefined; now?: () => number };
@@ -87,8 +87,9 @@ export function createTokenProvider(account: GoogleAccount, deps: ProviderDeps =
       inflight ??= exchange(refreshToken).finally(() => { inflight = null; });
       return inflight;
     },
-    invalidate() {
-      cached = null;
+    invalidate(staleToken) {
+      // A caller whose request was rejected may arrive after another caller already exchanged for a fresh token. Keep that one.
+      if (cached?.token === staleToken) cached = null;
     },
   };
 }
