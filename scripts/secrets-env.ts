@@ -27,6 +27,7 @@ export function invalidValue(value: string, prefix?: string, notPrefix?: string)
   if (value.length === 0) return "empty";
   if (/[\r\n]/.test(value)) return "contains a line break";
   if (value !== value.trim()) return "starts or ends with a space";
+  if (value.startsWith("sk-ant-") && value.length < 40) return `is only ${value.length} characters, so the paste was cut short`;
   if (prefix && !value.startsWith(prefix)) return `doesn't start with ${prefix}, so it's a different kind of key`;
   if (notPrefix && value.startsWith(notPrefix)) return `starts with ${notPrefix}, so it's the other kind of key`;
   return null;

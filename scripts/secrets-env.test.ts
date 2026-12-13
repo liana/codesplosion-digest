@@ -26,8 +26,9 @@ test("paste mistakes are rejected", () => {
   assert.equal(invalidValue("abc\ndef"), "contains a line break");
   assert.equal(invalidValue(" abc"), "starts or ends with a space");
   assert.equal(invalidValue("abc"), null);
-  assert.match(invalidValue("sk-ant-admin01-x", "sk-ant-api") ?? "", /different kind of key/);
-  assert.equal(invalidValue("sk-ant-api03-x", "sk-ant-api"), null);
-  assert.match(invalidValue("sk-ant-admin01-x", undefined, "sk-ant-admin") ?? "", /other kind of key/);
-  assert.equal(invalidValue("sk-ant-usr01-x", undefined, "sk-ant-admin"), null);
+  assert.match(invalidValue("sk-ant-admin01-" + "x".repeat(40), "sk-ant-api") ?? "", /different kind of key/);
+  assert.equal(invalidValue("sk-ant-api03-" + "x".repeat(40), "sk-ant-api"), null);
+  assert.match(invalidValue("sk-ant-admin01-" + "x".repeat(40), undefined, "sk-ant-admin") ?? "", /other kind of key/);
+  assert.equal(invalidValue("sk-ant-usr01-" + "x".repeat(40), undefined, "sk-ant-admin"), null);
+  assert.match(invalidValue("sk-ant-") ?? "", /cut short/);
 });
