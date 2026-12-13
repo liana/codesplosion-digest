@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Notebook</title>
+  <link href="https://notes.example/" rel="alternate"/>
+  <link href="https://notes.example/atom/" rel="self"/>
+  <updated>2026-12-08T10:00:00+00:00</updated>
+  <entry>
+    <title type="html">Prompt caching &amp;amp; long contexts</title>
+    <link href="https://notes.example/2026/prompt-caching/" rel="alternate"/>
+    <published>2026-12-08T10:00:00+00:00</published>
+    <updated>2026-12-09T10:00:00+00:00</updated>
+    <summary type="html">&lt;p&gt;A note on how caching changes the cost of &lt;em&gt;long&lt;/em&gt; prompts.&lt;/p&gt;</summary>
+    <category term="llms"/>
+    <category term="ai"/>
+  </entry>
+  <entry>
+    <title>Entry with only updated and content</title>
+    <link href="https://notes.example/2026/only-updated/"/>
+    <updated>2026-12-06T08:30:00+00:00</updated>
+    <content type="html">&lt;p&gt;Body from content.&lt;/p&gt;</content>
+  </entry>
+</feed>

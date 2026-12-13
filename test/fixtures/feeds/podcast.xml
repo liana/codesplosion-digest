@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>The Example Design Show</title>
+    <item>
+      <guid isPermaLink="false">3f1c0a52-0000-4000-8000-000000000001</guid>
+      <title>Why showrooms are changing, plus a visit with a rug maker</title>
+      <description><![CDATA[<p>Host <a href="https://social.example/host"><strong>Dana Example</strong></a> talks with a fictional rug maker about trade pricing.</p><p>Sponsored by an invented sofa company.</p>]]></description>
+      <link>https://show.example/episodes/showrooms-are-changing</link>
+      <pubDate>Thu, 10 Dec 2026 11:00:00 +0000</pubDate>
+      <itunes:duration>2412</itunes:duration>
+      <enclosure url="https://media.example/ep1.mp3" length="1" type="audio/mpeg"/>
+    </item>
+  </channel>
+</rss>
