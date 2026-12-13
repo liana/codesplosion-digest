@@ -4,8 +4,8 @@
 export const SECRET_KEYS = [
   { name: "GOOGLE_CLIENT_ID", label: "Google OAuth client ID" },
   { name: "GOOGLE_CLIENT_SECRET", label: "Google OAuth client secret" },
-  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key (model calls)" },
-  { name: "ANTHROPIC_ADMIN_KEY", label: "Anthropic Admin key" },
+  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key, writes briefs and priorities (starts sk-ant-api)", prefix: "sk-ant-api" },
+  { name: "ANTHROPIC_ADMIN_KEY", label: "Anthropic Admin key, reads usage and cost only (starts sk-ant-admin)", prefix: "sk-ant-admin" },
   { name: "GITHUB_TOKEN", label: "GitHub fine-grained read-only token" },
   { name: "NOTION_TOKEN", label: "Notion \"Codesplosion\" connection token" },
 ] as const;
@@ -22,10 +22,12 @@ export function parseEnv(text: string): Map<string, string> {
 }
 
 // A value is one line with no surrounding spaces; anything else is a paste mistake.
-export function invalidValue(value: string): string | null {
+// A key with a prefix must start with it, so the two Anthropic keys can't be saved in each other's place.
+export function invalidValue(value: string, prefix?: string): string | null {
   if (value.length === 0) return "empty";
   if (/[\r\n]/.test(value)) return "contains a line break";
   if (value !== value.trim()) return "starts or ends with a space";
+  if (prefix && !value.startsWith(prefix)) return `doesn't start with ${prefix}, so it's a different kind of key`;
   return null;
 }
 

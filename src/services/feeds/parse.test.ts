@@ -113,3 +113,15 @@ test("named zones JS rejects (CET, BST) parse to the right instant", () => {
   const dates = parseNewsFeed(rss(item("Berlin post", "<pubDate>Mon, 07 Dec 2026 10:00:00 CET</pubDate>") + item("London post", "<pubDate>Mon, 07 Jul 2026 10:00:00 BST</pubDate>")));
   assert.deepEqual(dates.map((d) => d.publishedAt?.toISOString()).sort(), ["2026-07-07T09:00:00.000Z", "2026-12-07T09:00:00.000Z"]);
 });
+
+test("onlyTitleWords keeps uncategorized items whose title has a whole word from the list", () => {
+  const item = (title: string, n: number) => `<item><title>${title}</title><link>https://zapier.example/p${n}</link><pubDate>Thu, 10 Dec 2026 10:00:00 GMT</pubDate><description>Invented.</description></item>`;
+  const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Invented</title>${[
+    item("How AI agents triage an inbox", 1),
+    item("Five spreadsheet tips", 2),
+    item("Said the maintainer: no", 3), // "ai" inside a word never matches
+    item("Using Claude for meeting notes", 4),
+  ].join("")}</channel></rss>`;
+  const titles = parseNewsFeed(xml, { onlyCategories: ["AI"], onlyTitleWords: ["AI", "Claude"] }).map((i) => i.title).sort();
+  assert.deepEqual(titles, ["How AI agents triage an inbox", "Using Claude for meeting notes"]);
+});

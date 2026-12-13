@@ -45,12 +45,14 @@ const existing = parseEnv(readSecretsText());
 const updates = new Map<string, string>();
 
 console.log(`Saving to ${SECRETS_FILE}. Input is hidden. Press Enter to keep the current value.\n`);
-for (const { name, label } of SECRET_KEYS) {
+for (const key of SECRET_KEYS) {
+  const { name, label } = key;
+  const prefix = "prefix" in key ? key.prefix : undefined;
   const state = existing.has(name) ? "set" : "not set";
   for (;;) {
     const value = await askHidden(`${label} [${name}, ${state}]: `);
     if (value === "") break;
-    const problem = invalidValue(value);
+    const problem = invalidValue(value, prefix);
     if (!problem) {
       updates.set(name, value);
       break;

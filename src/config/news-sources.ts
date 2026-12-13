@@ -3,14 +3,14 @@
 import { GMAIL_LABELS } from "./google.ts";
 
 export type NewsSource =
-  | { id: string; name: string; lane: "AI" | "HEALTHCARE" | "HOME_DESIGN"; access: "FEED"; url: string; onlyCategories?: readonly string[] }
+  | { id: string; name: string; lane: "AI" | "HEALTHCARE" | "HOME_DESIGN"; access: "FEED"; url: string; onlyCategories?: readonly string[]; onlyTitleWords?: readonly string[] }
   | { id: string; name: string; lane: "AI" | "HEALTHCARE" | "HOME_DESIGN"; access: "INBOX"; label: string };
 
 export const NEWS_SOURCES: readonly NewsSource[] = [
   // AI
   { id: "ai-inbox", name: "AI newsletters", lane: "AI", access: "INBOX", label: GMAIL_LABELS.aiNews },
   { id: "simon-willison", name: "Simon Willison", lane: "AI", access: "FEED", url: "https://simonwillison.net/atom/everything/" },
-  { id: "zapier", name: "Zapier", lane: "AI", access: "FEED", url: "https://zapier.com/blog/feeds/latest/", onlyCategories: ["AI"] }, // AI stories only
+  { id: "zapier", name: "Zapier", lane: "AI", access: "FEED", url: "https://zapier.com/blog/feeds/latest/", onlyCategories: ["AI"], onlyTitleWords: ["AI", "ChatGPT", "Claude", "GPT", "LLM", "agent", "agents"] }, // AI stories only: its feed carries no categories (Dec 13), so title words match too
   { id: "claude-blog", name: "Claude Blog", lane: "AI", access: "FEED", url: "https://claude.com/blog/rss.xml" },
   { id: "paul-duvall", name: "Paul Duvall", lane: "AI", access: "FEED", url: "https://www.paulmduvall.com/feed" },
   // Healthcare. A newsletter with a feed is read from the feed only, so it never appears twice.

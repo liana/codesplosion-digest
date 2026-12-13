@@ -34,7 +34,8 @@ function atomLink(e: Node): string | null {
 }
 
 export type ParseOptions = {
-  onlyCategories?: readonly string[]; // keep only items in one of these categories
+  onlyCategories?: readonly string[]; // keep only items in one of these categories, or
+  onlyTitleWords?: readonly string[]; // whose title has one of these whole words (case-insensitive)
   max?: number; // keep only the newest this many, chosen before any text work
 };
 
@@ -65,9 +66,13 @@ export function parseNewsFeed(xml: string, opts: ParseOptions = {}): ParsedItem[
     throw new Error("Not an RSS or Atom feed.");
   }
   const wanted = opts.onlyCategories?.map((c) => c.toLowerCase());
+  const words = opts.onlyTitleWords?.length ? new RegExp(`\\b(${opts.onlyTitleWords.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "i") : null;
+  const filtered = Boolean(wanted || words);
+  const keep = (cats: string[], title: string) =>
+    !filtered || Boolean(wanted && cats.some((c) => wanted.includes(c.toLowerCase()))) || Boolean(words && words.test(title));
   const kept = raw
     .map((r) => ({ ...r, categories: r.cats.map((c) => plainText(clip(c, CATEGORY_MAX_CHARS))).filter(Boolean), publishedAt: parseItemDate(text(r.date)) }))
-    .filter((r) => r.link && r.it.title && (!wanted || r.categories.some((c) => wanted.includes(c.toLowerCase()))));
+    .filter((r) => r.link && r.it.title && keep(r.categories, titleText(r.it.title)));
   // Newest first, undated last, so a cap keeps the items that can be stored.
   kept.sort((a, b) => (b.publishedAt?.getTime() ?? NO_DATE) - (a.publishedAt?.getTime() ?? NO_DATE));
   return kept

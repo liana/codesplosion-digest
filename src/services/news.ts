@@ -44,7 +44,7 @@ async function readFeed(source: FeedSource, now: Date): Promise<ParsedItem[]> {
   const res = await politeFetch(source.url);
   if (!res.ok) throw new Error(`The feed answered ${res.status}.`);
   // Zapier-style sources keep only the stories in their categories; the cap keeps the newest items.
-  const items = parseNewsFeed(await readCapped(res), { onlyCategories: source.onlyCategories, max: NEWS.maxPerSource });
+  const items = parseNewsFeed(await readCapped(res), { onlyCategories: source.onlyCategories, onlyTitleWords: source.onlyTitleWords, max: NEWS.maxPerSource });
   if (items.length > 0 && items.every((i) => i.publishedAt === null)) throw new UnreadableDates(`${source.name} has items but no date could be read.`);
   const limit = now.getTime() + FUTURE_SLACK_MS;
   // A publisher's clock can run a little ahead; an item within a day never dates from the future.
