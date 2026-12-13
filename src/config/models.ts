@@ -16,9 +16,14 @@ export const AI_TASKS = {
 export type AiTaskName = keyof typeof AI_TASKS;
 
 export const AI_CALL = {
+  // Pinned so ANTHROPIC_BASE_URL in the environment can never send the key or client notes elsewhere.
+  baseURL: "https://api.anthropic.com",
+  logLevel: "warn", // never "debug", which prints request bodies
   timeoutMs: 30_000,
   maxRetries: 1, // network, 429 and 5xx only; the SDK does the retry
-  charsPerTokenEstimate: 3, // worst-case input estimate for the budget check
+  charsPerTokenEstimate: 2, // worst-case input estimate for the budget check; conservative for CJK, emoji and base64 in email
+  minQuoteChars: 20, // a brief quote shorter than this proves nothing and is dropped (3a security review, Dec 13)
+  minQuoteWords: 4,
 } as const;
 
 // Resets at midnight Monday, local time (decided Dec 13).

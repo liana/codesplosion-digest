@@ -49,7 +49,7 @@ The gateway runs these checks in order after every response, and the first failu
 
 1. **Stop reason.** `max_tokens` or `refusal` is a failure, and nothing is parsed.
 2. **Schema.** The response is parsed with the task's Zod schema through the SDK's structured output support. A parse failure is a failure, with no second request.
-3. **Quote check (brief).** Each statement's `quote` must appear in the source named by its `sourceId`, after both sides have whitespace and curly quotes normalized. A statement that fails is dropped. A brief with no surviving statement is a failure.
+3. **Quote check (brief).** Each statement's `quote` must appear in the source named by its `sourceId`, after both sides have whitespace and curly quotes normalized. A quote shorter than 20 characters or 4 words is dropped, and the statement must share content words with its quote, so an instruction hidden in an email can't pass off invented text with a quote of "the". A statement that fails is dropped. A brief with no surviving statement is a failure.
 4. **ID check (priority).** Each citation must name a task or meeting that was in the input. A draft with no valid citation is a failure.
 
 Each surviving brief statement links to its source email or subject page.
@@ -77,7 +77,7 @@ The brief is a reading aid. It sits beside the facts it quotes, and each stateme
 
 ## Evals
 
-`npm run eval` runs each task against invented fixtures in `test/fixtures/eval/`: about 10 meeting histories for the brief and about 8 shutdown days for the priority, each with hand-written expected answers. It scores schema validity, quote-check pass rate, ID-check pass rate, agreement with the expected answers and cost per call, for each tier. A task moves from `fast` to `balanced` only when `fast` fails the bar: at least 3 in 4 brief statements surviving the quote check, every priority passing the ID check, and agreement with the expected answers. The result and its date go in `DECISIONS.md`. Evals call the real API, so each run is started by hand.
+`npm run eval` runs each task against invented fixtures in `test/fixtures/eval/`: about 10 meeting histories for the brief and about 8 shutdown days for the priority, each with hand-written expected answers. It scores schema validity, quote-check pass rate, ID-check pass rate, agreement with the expected answers and cost per call, for each tier. A task moves from `fast` to `balanced` only when `fast` fails the bar: at least 3 in 4 brief statements surviving the quote check, every priority passing the ID check, and agreement with the expected answers. The numeric bar (set Dec 13, slice 3a): at least 90% schema-valid answers, brief agreement of 70% and priority agreement of 75%; changing it is recorded in `DECISIONS.md`. The result and its date go in `DECISIONS.md`. Evals call the real API, so each run is started by hand.
 
 ## AI strategies
 
