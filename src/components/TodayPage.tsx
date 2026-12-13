@@ -1,0 +1,60 @@
+"use client";
+import { useState } from "react";
+import type { TodayView } from "../contracts/views.ts";
+import { useBanner } from "../hooks/useBanner.ts";
+import { useClock } from "../hooks/useClock.ts";
+import { minutesNow, minutesOf } from "../lib/dates.ts";
+import { TODAY } from "../config/today.ts";
+import { bannerDefaultExpanded } from "../lib/workday.ts";
+import { ContextBanner } from "./ContextBanner.tsx";
+import { Header } from "./Header.tsx";
+import { Rail } from "./Rail.tsx";
+import { SideColumn } from "./SideColumn.tsx";
+
+export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: string }) {
+  const now = useClock(serverNow);
+  const { banner, refreshing, refresh, setMood, moodError } = useBanner(view.banner);
+  const [manual, setManual] = useState<Record<string, boolean>>({});
+  const [forcedShutdown, setForcedShutdown] = useState(false);
+  const [expanded, setExpanded] = useState(view.banner.defaultExpanded);
+
+  // Recompute the banner's default when a check-in changes or the clock crosses reopen time. A hand toggle holds until then.
+  const { morning, evening } = banner.today;
+  const inputs = `${morning}|${evening}|${minutesNow(now) >= minutesOf(TODAY.banner.reopenAt)}`;
+  const [seen, setSeen] = useState(inputs);
+  if (seen !== inputs) {
+    setSeen(inputs);
+    setExpanded(bannerDefaultExpanded(now, { morning, evening }));
+  }
+
+  const refreshAll = async () => {
+    setManual({}); // a refresh resets dossiers to open-until-the-meeting-ends
+    await refresh();
+  };
+
+  return (
+    <>
+      <Header current="/" refreshedAt={banner.status.refreshedAt} refreshing={refreshing} onRefresh={refreshAll} />
+      <main>
+        <ContextBanner banner={banner} now={now} expanded={expanded} moodError={moodError} onToggle={() => setExpanded((e) => !e)} onMood={setMood} />
+        <div className="layout">
+          <Rail
+            dossiers={view.dossiers.data}
+            shutdown={view.shutdown.data}
+            now={now}
+            manual={manual}
+            forcedShutdown={forcedShutdown}
+            onToggle={(id, open) =>
+              setManual((m) => {
+                const { [id]: _drop, ...rest } = m;
+                return open === null ? rest : { ...rest, [id]: open };
+              })
+            }
+            onShutNow={() => setForcedShutdown(true)}
+          />
+          <SideColumn priority={view.priority} tasks={view.tasks} pulse={view.pulse} />
+        </div>
+      </main>
+    </>
+  );
+}
