@@ -1,1 +1,8 @@
 /* Slice 5 styles (the Pulse card). Use the tokens in globals.css; this stream styles only here. */
+  #pulse .pulse-sub { margin: 0.8rem 0 0.25rem; }
+  #pulse .pulse-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; font-size: 0.82rem; }
+  #pulse .pulse-list li { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
+  #pulse .pulse-list li > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pulse .pulse-list li > :last-child { font: 500 0.72rem var(--mono); color: var(--moss-soft); flex: none; }
+  #pulse .pulse-list a { color: inherit; text-decoration: none; }
+  #pulse .pulse-list a:hover { text-decoration: underline; }

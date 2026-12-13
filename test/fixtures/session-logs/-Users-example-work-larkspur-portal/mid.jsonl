@@ -1,0 +1,1 @@
+{"type":"assistant","sessionId":"sess-mid","timestamp":"{{DAY}}","message":{"role":"assistant","content":"SENTINEL-PRIVATE-TEXT-7731","usage":{"input_tokens":20,"cache_creation_input_tokens":10000,"cache_read_input_tokens":150000,"output_tokens":300}}}

@@ -1,0 +1,1 @@
+{"type":"assistant","sessionId":"sess-small","timestamp":"{{DAY}}","message":{"usage":{"input_tokens":30,"cache_creation_input_tokens":2000,"cache_read_input_tokens":38000,"output_tokens":200}}}

@@ -1,0 +1,5 @@
+{"type":"user","sessionId":"sess-big","timestamp":"{{DAY}}","message":{"role":"user","content":"SENTINEL-PRIVATE-TEXT-7731 please summarize the client file"}}
+{"type":"assistant","sessionId":"sess-big","timestamp":"{{DAY}}","message":{"role":"assistant","content":[{"type":"text","text":"SENTINEL-PRIVATE-TEXT-7731 reply"}],"usage":{"input_tokens":10,"cache_creation_input_tokens":5000,"cache_read_input_tokens":100000,"output_tokens":400}}}
+this line is not json SENTINEL-PRIVATE-TEXT-7731
+{"type":"assistant","sessionId":"sess-big","timestamp":"{{DAY}}","message":{"role":"assistant","content":[{"type":"text","text":"SENTINEL-PRIVATE-TEXT-7731 more"}],"usage":{"input_tokens":10,"cache_creation_input_tokens":5000,"cache_read_input_tokens":204990,"output_tokens":600}}}
+{"type":"assistant","sessionId":"sess-big","timestamp":null,"message":{"content":"SENTINEL-PRIVATE-TEXT-7731","usage":{"input_tokens":1}}}
