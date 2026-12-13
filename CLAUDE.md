@@ -3,12 +3,14 @@
 Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over an accordion work stack (top priority, meeting dossiers, Google Tasks, pulse for Anthropic, Claude Code context and GitHub, shutdown). Three newsletter pages: AI, Healthcare and Home & Design.
 
 ## Status
-Step 0 (workspace) and Phase 1 (PRD Modules A to D, locked Dec 10) done. Next: step 2, access checks. The current state and open loops are in `private/session_handoff.md`.
+Steps 0 to 3 done: workspace, PRD Modules A to D (locked Dec 10), access checks, and the tech stack and AI guidelines docs (Dec 13). Next: step 4, schema, contracts and README. The current state and open loops are in `private/session_handoff.md`.
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
 - Coding conventions: ai-governance `core-standards/coding-conventions.md` (layered architecture, data over code, KISS, testing rules, Code Review Checklist). Approved deviation: Sproutworks CSS tokens instead of Tailwind.
 - `docs/PRD.md`: product requirements, Modules A to D, locked. Requirements carry their slice in the Stage column.
+- `docs/tech-stack.md`: pinned packages and why, what was deliberately left out, the `src/` tree with lane ownership. No install outside it without the user's approval.
+- `docs/ai-guidelines.md`: the two AI tasks, verification gates, error contract, budget (resets Monday), evals.
 - `docs/templates/lane-brief.md`: the brief every lane builder gets.
 - `private/`: secrets (`secrets.env`), personal data and the handoff. Gitignored, copied between machines by hand.
 
