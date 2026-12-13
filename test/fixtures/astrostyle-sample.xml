@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+<title>Sample horoscope feed</title>
+<item>
+<title>Weekly horoscopes for November 8</title>
+<pubDate>Sun, 08 Nov 2026 09:00:00 +0000</pubDate>
+<content:encoded><![CDATA[<h3>Virgo weekly horoscope</h3><p>Not the daily one.</p>]]></content:encoded>
+</item>
+<item>
+<title>Daily horoscopes for November 8</title>
+<pubDate>Sun, 08 Nov 2026 10:00:00 +0000</pubDate>
+<content:encoded><![CDATA[<h3>Aries daily horoscope</h3><p>Aries sample text.</p><h3>Virgo daily horoscope</h3><p>Invented sample reading for testing, Virgo. A plan you set aside comes back into focus. Say yes to the small invitation.</p><p>The evening favors rest.</p><figure>x</figure>]]></content:encoded>
+</item>
+</channel>
+</rss>
