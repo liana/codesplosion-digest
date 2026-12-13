@@ -117,12 +117,13 @@ export const Dossier = z.object({
 export type Dossier = z.infer<typeof Dossier>;
 
 // ── Today's tasks ──────────────────────────────────────────
-// Unfinished tasks due today or earlier, plus tasks completed today (decided Dec 13). `due` keeps the task's own date, so an overdue one shows as overdue.
+// Every unfinished task that is undated or due today or earlier, plus tasks completed today (decided Dec 13; undated tasks added
+// the same day, because the user rarely dates tasks). `due` keeps the task's own date, so an overdue one shows as overdue; null is undated.
 
 export const Task = z.object({
   id: z.string(),
   title: z.string(),
-  due: DateKey,
+  due: DateKey.nullable(),
   completed: z.boolean(),
 });
 export type Task = z.infer<typeof Task>;

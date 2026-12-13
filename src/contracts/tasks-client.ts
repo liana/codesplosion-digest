@@ -11,7 +11,7 @@ export type RawTask = {
 };
 
 export interface TasksClient {
-  // Unfinished tasks due on or before `dueOnOrBefore`, plus tasks completed on `completedOn`.
+  // Unfinished tasks that are undated or due on or before `dueOnOrBefore`, plus tasks completed on `completedOn`.
   list(query: { dueOnOrBefore: DateKey; completedOn: DateKey }): Promise<RawTask[]>;
   // Write 1 of 2: mark one task complete.
   complete(taskId: string): Promise<void>;

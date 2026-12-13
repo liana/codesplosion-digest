@@ -77,7 +77,7 @@ Each goal answers one part of the problem stated in Module A.
 
 ## Module D: Requirements and Out of Scope
 
-Locked Dec 10, 2026. Amended Dec 13: the Today page is a day itinerary (meetings and shutdown in time order, with an all-day column for the priority, tasks and Pulse) in place of an accordion stack; the open-items row is removed; the brief is a plain summary whose statements still pass the quote check. Amended Dec 13 (waves): slices 3 and 4 split into 3a/3b and 4a/4b, and today's tasks include overdue ones.
+Locked Dec 10, 2026. Amended Dec 13: the Today page is a day itinerary (meetings and shutdown in time order, with an all-day column for the priority, tasks and Pulse) in place of an accordion stack; the open-items row is removed; the brief is a plain summary whose statements still pass the quote check. Amended Dec 13 (waves): slices 3 and 4 split into 3a/3b and 4a/4b, and today's tasks include overdue and undated ones.
 
 Requirements are grouped by the screen or section they belong to. Each row says what the consultant can do or see and why, and the Stage column gives the build slice that delivers it.
 
@@ -123,7 +123,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 
 | Requirement | Rationale | Stage |
 |---|---|---|
-| The user shall see today's tasks, including overdue ones, and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
+| The user shall see today's tasks, including overdue and undated ones, and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
 | The user shall see today's tasks in the all-day column beside the meetings | Tasks last all day, so they stay in view | 2 |
 
 ### Pulse

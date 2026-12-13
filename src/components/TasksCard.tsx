@@ -22,7 +22,7 @@ export function TasksCard({ tasks, today, error, onComplete }: Props) {
             <label>
               <input type="checkbox" checked={t.completed} disabled={t.completed} onChange={() => onComplete(t.id, t.title)} />
               <span>{t.title}</span>
-              {!t.completed && t.due < today && <small className="overdue">overdue, due {shortDate(fromDayKey(t.due))}</small>}
+              {!t.completed && t.due !== null && t.due < today && <small className="overdue">overdue, due {shortDate(fromDayKey(t.due))}</small>}
             </label>
           </li>
         ))}
