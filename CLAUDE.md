@@ -3,7 +3,7 @@
 Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over a day itinerary: meeting dossiers and shutdown in time order, beside an all-day column (top priority, Google Tasks, pulse for Anthropic, Claude Code context and GitHub). Three newsletter pages: AI, Healthcare and Home & Design.
 
 ## Status
-Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks, the tech stack and AI guidelines docs, and the schema, contracts and README (Dec 13). Slice 1 (shell, context banner, itinerary on invented data) is in progress. The current state and open loops are in `private/session_handoff.md`.
+Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks, the tech stack and AI guidelines docs, and the schema, contracts and README (Dec 13). Slice 1 done Dec 13: shell, context banner, and the Today itinerary on invented data (PRD and build plan amended Dec 13). Next: slice 2, Google sign-in, Tasks and Shutdown. The current state and open loops are in `private/session_handoff.md`.
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
