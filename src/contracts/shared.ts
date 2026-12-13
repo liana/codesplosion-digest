@@ -2,7 +2,15 @@
 import { z } from "zod";
 
 // A local calendar day, the same string the database stores.
-export const DateKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const DateKey = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((key) => {
+    // A real calendar day: "2026-13-45" or "2026-02-30" is rejected, never rolled over into another date.
+    const [y, m, d] = key.split("-").map(Number);
+    const date = new Date(Date.UTC(y, m - 1, d));
+    return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+  }, "Not a real calendar day");
 export type DateKey = z.infer<typeof DateKey>;
 
 // An instant, serialized as ISO 8601 with an offset.

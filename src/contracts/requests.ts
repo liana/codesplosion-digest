@@ -6,7 +6,9 @@ import { DateKey, MoodSlot, MoodValue, RefreshScope } from "./shared.ts";
 export const MoodUpsert = z.object({ date: DateKey, slot: MoodSlot, value: MoodValue.nullable() });
 
 // Google Tasks write 1 of 2: mark one task complete.
-export const TaskComplete = z.object({ taskId: z.string().min(1) });
+// Google Tasks IDs are URL-safe base64. Anything else ("..", ".", slashes) is refused before it reaches a URL.
+export const TaskId = z.string().regex(/^[A-Za-z0-9_-]{1,256}$/);
+export const TaskComplete = z.object({ taskId: TaskId });
 
 // Google Tasks write 2 of 2: move every unfinished task due on or before `date` to the next business day,
 // so a day without a shutdown never strands its tasks (decided Dec 13).

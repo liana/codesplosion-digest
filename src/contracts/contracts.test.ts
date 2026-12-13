@@ -70,3 +70,12 @@ test("refresh coordinates are both present and on the globe, or absent for the f
   assert.equal(RefreshRequest.safeParse({ scope: "CONTEXT", coords: { lat: 91, lon: 0 } }).success, false);
   assert.equal(RefreshRequest.safeParse({ scope: "CONTEXT", coords: { lat: 0, lon: 181 } }).success, false);
 });
+
+test("DateKey accepts real days only, and TaskId refuses path segments", async () => {
+  const { DateKey } = await import("./shared.ts");
+  const { TaskComplete } = await import("./requests.ts");
+  for (const ok of ["2026-12-11", "2028-02-29"]) assert.ok(DateKey.safeParse(ok).success, ok);
+  for (const bad of ["2026-13-45", "2026-02-30", "2027-02-29", "2026-1-01"]) assert.equal(DateKey.safeParse(bad).success, false, bad);
+  assert.ok(TaskComplete.safeParse({ taskId: "MTIzNDU2Nzg5_a-b" }).success);
+  for (const bad of ["", ".", "..", "a/b", "a?b", "a%2F", "x".repeat(257)]) assert.equal(TaskComplete.safeParse({ taskId: bad }).success, false, bad);
+});
