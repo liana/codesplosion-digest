@@ -1,8 +1,8 @@
 // RSS 2.0 and Atom to news items. Pure: no fetching, no database.
 import { XMLParser } from "fast-xml-parser";
 import { safeLink } from "../../lib/safe-url.ts";
-import { parseFeedDate } from "../parse.ts";
-import { htmlToText, summarize } from "./text.ts";
+import { parseItemDate } from "./dates.ts";
+import { BODY_MAX_CHARS, clip, htmlToText, plainText, summarize, TITLE_MAX_CHARS } from "./text.ts";
 
 export type ParsedItem = { url: string; title: string; summary: string; publishedAt: Date | null; categories: string[] };
 
@@ -33,8 +33,24 @@ function atomLink(e: Node): string | null {
   return safeLink(best ? text(best["@href"]) : null);
 }
 
+export type ParseOptions = {
+  onlyCategories?: readonly string[]; // keep only items in one of these categories
+  max?: number; // keep only the newest this many, chosen before any text work
+};
+
+// Atom marks an escaped-HTML title with type="html"; any other title is text and keeps its angle brackets.
+const titleText = (title: unknown): string => {
+  const clipped = clip(title, TITLE_MAX_CHARS);
+  const type = typeof title === "object" && title !== null ? (title as Node)["@type"] : undefined;
+  return type === "html" || type === "xhtml" ? htmlToText(clipped) : plainText(clipped);
+};
+
+const CATEGORY_MAX_CHARS = 200;
+const NO_DATE = -8.64e15; // the earliest time a Date holds
+
 // A feed with neither <rss><channel> nor <feed> throws, so the caller can name the source as failed.
-export function parseNewsFeed(xml: string): ParsedItem[] {
+// Dates, categories and the item cap are settled on the raw fields; titles and bodies become text only for the survivors.
+export function parseNewsFeed(xml: string, opts: ParseOptions = {}): ParsedItem[] {
   const doc = parser.parse(xml) as { rss?: { channel?: { item?: Node | Node[] } }; feed?: { entry?: Node | Node[] } };
   const raw: { link: string | null; it: Node; date: unknown; body: unknown; cats: unknown[] }[] = [];
   if (doc.rss?.channel) {
@@ -48,13 +64,14 @@ export function parseNewsFeed(xml: string): ParsedItem[] {
   } else {
     throw new Error("Not an RSS or Atom feed.");
   }
-  return raw
-    .map(({ link, it, date, body, cats }) => ({
-      url: link ?? "",
-      title: htmlToText(it.title),
-      summary: summarize(body),
-      publishedAt: parseFeedDate(text(date)),
-      categories: cats.map((c) => htmlToText(c)).filter(Boolean),
-    }))
-    .filter((i) => i.url && i.title);
+  const wanted = opts.onlyCategories?.map((c) => c.toLowerCase());
+  const kept = raw
+    .map((r) => ({ ...r, categories: r.cats.map((c) => plainText(clip(c, CATEGORY_MAX_CHARS))).filter(Boolean), publishedAt: parseItemDate(text(r.date)) }))
+    .filter((r) => r.link && r.it.title && (!wanted || r.categories.some((c) => wanted.includes(c.toLowerCase()))));
+  // Newest first, undated last, so a cap keeps the items that can be stored.
+  kept.sort((a, b) => (b.publishedAt?.getTime() ?? NO_DATE) - (a.publishedAt?.getTime() ?? NO_DATE));
+  return kept
+    .slice(0, opts.max ?? kept.length)
+    .map((r) => ({ url: r.link!, title: titleText(r.it.title), summary: summarize(clip(r.body, BODY_MAX_CHARS)), publishedAt: r.publishedAt, categories: r.categories }))
+    .filter((i) => i.title);
 }

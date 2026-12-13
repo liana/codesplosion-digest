@@ -1,15 +1,15 @@
 import type { CSSProperties } from "react";
-import { NEWS, NEWS_SOURCES } from "../../config/news-sources.ts";
+import { NEWS } from "../../config/news-sources.ts";
 import type { NewsPageView } from "../../lib/view-types.ts";
+import type { KeySource } from "../../services/feeds/sources.ts";
 import { shortDate } from "./format.ts";
 import { sourceColor } from "./lanes.ts";
 
 // The lane's feed sources, each in its rule color with its item count. A source with nothing in the last NEWS.staleDays carries a flag.
-export function SourceKey({ page }: { page: NewsPageView }) {
+export function SourceKey({ page, sources }: { page: NewsPageView; sources: KeySource[] }) {
   const stale = new Map(page.staleSources.map((s) => [s.sourceId, s]));
   const counts = new Map<string, number>();
   for (const i of page.items) counts.set(i.sourceId, (counts.get(i.sourceId) ?? 0) + 1);
-  const sources = NEWS_SOURCES.filter((s) => s.lane === page.lane && s.access === "FEED");
   return (
     <ul className="nv-key" aria-label="Sources">
       {sources.map((s) => {

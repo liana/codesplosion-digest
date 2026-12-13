@@ -163,3 +163,114 @@ test("a podcast feed's episodes store their title and summary and link to the ep
     assert.deepEqual(page.status.failures, []);
   } finally { await cleanup(); }
 });
+
+const feed = (items: { title: string; url?: string; date?: string }[]) =>
+  `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>${items
+    .map((i, n) => `<item><title>${i.title}</title><link>${i.url ?? `https://news.example/${n}-${encodeURIComponent(i.title)}`}</link>${i.date ? `<pubDate>${i.date}</pubDate>` : ""}</item>`)
+    .join("")}</channel></rss>`;
+const ok = (body: string) => () => new Response(body, { status: 200 });
+const down = () => new Response("down", { status: 503 });
+const quietAi = { "simonwillison.net": down, "zapier.com": down, "claude.com": down, "www.paulmduvall.com": down };
+
+test("a feed larger than NEWS.maxFeedBytes fails that source by name while the others continue", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const chunk = new Uint8Array(1_000_000).fill(32);
+    let sent = 0;
+    const endless = () => new Response(new ReadableStream({ pull(c) { sent++; if (sent > 50) return c.close(); c.enqueue(chunk); } }), { status: 200 });
+    stub({ ...aiFeeds, "claude.com": endless });
+    const page = await refreshNews(db, "AI", NOW);
+    assert.ok(page.status.failures.some((f) => f.source === "Claude Blog"));
+    assert.ok(sent <= NEWS.maxFeedBytes / chunk.length + 2, `read ${sent} chunks`); // stopped reading soon after the cap
+    assert.match((await db.sourceStatus.findUnique({ where: { sourceId: "claude-blog" } }))?.lastError ?? "", /larger than/);
+    assert.ok(page.items.some((i) => i.sourceId === "simon-willison"));
+  } finally { await cleanup(); }
+});
+
+test("a feed with more than NEWS.maxPerSource items stores only the newest", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const many = Array.from({ length: NEWS.maxPerSource + 20 }, (_, n) => ({ title: `Post ${n}`, date: new Date(NOW.getTime() - n * 3_600_000).toUTCString() }));
+    stub({ ...quietAi, "claude.com": ok(feed(many)) });
+    await refreshNews(db, "AI", NOW);
+    const rows = await db.newsItem.findMany({ where: { sourceId: "claude-blog" } });
+    assert.equal(rows.length, NEWS.maxPerSource);
+    assert.ok(rows.some((r) => r.title === "Post 0") && !rows.some((r) => r.title === `Post ${NEWS.maxPerSource}`));
+  } finally { await cleanup(); }
+});
+
+for (const [first, second] of [["simonwillison.net", "claude.com"], ["claude.com", "simonwillison.net"]] as const) {
+  test(`two sources sharing a url: ${first} refreshed first keeps the item and the other cannot overwrite it`, async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const shared = "https://shared.example/post";
+      const date = "Mon, 07 Dec 2026 10:00:00 GMT";
+      const owners: Record<string, string> = { "simonwillison.net": "simon-willison", "claude.com": "claude-blog" };
+      const body = (host: string) => feed([{ title: `Title from ${host}`, url: shared, date }]);
+      stub({ ...quietAi, [first]: ok(body(first)) });
+      await refreshNews(db, "AI", NOW);
+      stub({ ...quietAi, [first]: ok(body(first)), [second]: ok(body(second).replace(date, "Tue, 08 Dec 2026 10:00:00 GMT")) });
+      await refreshNews(db, "AI", NOW);
+      const rows = await db.newsItem.findMany({ where: { url: shared } });
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].sourceId, owners[first]);
+      assert.equal(rows[0].title, `Title from ${first}`);
+      assert.equal(rows[0].publishedAt.toISOString(), "2026-12-07T10:00:00.000Z");
+      const loser = await db.sourceStatus.findUnique({ where: { sourceId: owners[second] } });
+      assert.equal(loser?.lastPublishedAt, null); // the shared item does not count for the source that does not own it
+    } finally { await cleanup(); }
+  });
+}
+
+test("an owner's refresh updates only title, summary and publishedAt", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub({ ...quietAi, "claude.com": ok(feed([{ title: "First", url: "https://c.example/a", date: "Mon, 07 Dec 2026 10:00:00 GMT" }])) });
+    await refreshNews(db, "AI", NOW);
+    stub({ ...quietAi, "claude.com": ok(feed([{ title: "Second", url: "https://c.example/a", date: "Tue, 08 Dec 2026 10:00:00 GMT" }])) });
+    await refreshNews(db, "AI", NOW);
+    const [row] = await db.newsItem.findMany({ where: { url: "https://c.example/a" } });
+    assert.deepEqual([row.title, row.sourceId, row.lane, row.access], ["Second", "claude-blog", "AI", "FEED"]);
+  } finally { await cleanup(); }
+});
+
+test("a feed whose every date is unreadable names the source in the failures; a feed with some readable dates does not", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const bad = feed([{ title: "A", date: "Mon, 07 Dec 2026 10:00:00 XYZ" }, { title: "B", date: "sometime last week" }]);
+    const mixed = feed([{ title: "C", date: "Mon, 07 Dec 2026 10:00:00 XYZ" }, { title: "D", date: "Mon, 07 Dec 2026 10:00:00 GMT" }]);
+    stub({ ...quietAi, "claude.com": ok(bad), "simonwillison.net": ok(mixed) });
+    const page = await refreshNews(db, "AI", NOW);
+    const names = page.status.failures.map((f) => f.source);
+    assert.ok(names.includes("Claude Blog") && !names.includes("Simon Willison"));
+    assert.match(page.status.failures.find((f) => f.source === "Claude Blog")!.message, /dates that can't be read/);
+    assert.match((await db.sourceStatus.findUnique({ where: { sourceId: "claude-blog" } }))?.lastError ?? "", /no date could be read/);
+    assert.deepEqual(page.items.map((i) => i.title), ["D"]);
+  } finally { await cleanup(); }
+});
+
+test("a feed dated with CET and BST zones stores its items", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub({ ...quietAi, "claude.com": ok(feed([{ title: "Berlin", date: "Mon, 07 Dec 2026 10:00:00 CET" }, { title: "London", date: "Mon, 07 Dec 2026 10:00:00 BST" }])) });
+    const page = await refreshNews(db, "AI", NOW);
+    assert.deepEqual(page.status.failures.map((f) => f.source).filter((s) => s === "Claude Blog"), []);
+    assert.equal(page.items.length, 2);
+  } finally { await cleanup(); }
+});
+
+test("items dated more than a day ahead are skipped and do not advance lastPublishedAt; within a day they clamp to now", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const far = new Date(NOW.getTime() + 3 * DAY).toUTCString();
+    stub({ ...quietAi, "claude.com": ok(feed([{ title: "Far future", date: far }])) });
+    const page = await refreshNews(db, "AI", NOW);
+    assert.equal(await db.newsItem.count({ where: { sourceId: "claude-blog" } }), 0);
+    assert.equal((await db.sourceStatus.findUnique({ where: { sourceId: "claude-blog" } }))?.lastPublishedAt, null);
+    assert.ok(page.staleSources.some((s) => s.sourceId === "claude-blog"));
+    const near = new Date(NOW.getTime() + 3_600_000).toUTCString();
+    stub({ ...quietAi, "claude.com": ok(feed([{ title: "Near future", date: near }])) });
+    await refreshNews(db, "AI", NOW);
+    assert.equal((await db.sourceStatus.findUnique({ where: { sourceId: "claude-blog" } }))?.lastPublishedAt?.toISOString(), NOW.toISOString());
+  } finally { await cleanup(); }
+});

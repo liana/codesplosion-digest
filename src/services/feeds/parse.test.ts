@@ -73,3 +73,43 @@ test("htmlToText reads attribute-carrying nodes and decodes entities", () => {
   assert.equal(htmlToText({ "#text": "Fish &amp; chips", "@type": "html" }), "Fish & chips");
   assert.equal(htmlToText(undefined), "");
 });
+
+const rss = (items: string) => `<?xml version="1.0"?><rss version="2.0"><channel><title>T</title>${items}</channel></rss>`;
+const item = (title: string, extra = "") => `<item><title>${title}</title><link>https://news.example/${encodeURIComponent(title.slice(0, 20))}</link>${extra}</item>`;
+
+test("a title and description of 50,000 escaped '<a' repeats parse in under 200 ms", () => {
+  const bomb = "&lt;a".repeat(50_000);
+  const start = performance.now();
+  const items = parseNewsFeed(rss(item(bomb, `<description>${bomb}</description><pubDate>Mon, 07 Dec 2026 10:00:00 GMT</pubDate>`)));
+  assert.ok(performance.now() - start < 200, `took ${performance.now() - start} ms`);
+  assert.equal(items.length, 1);
+  assert.ok(items[0].title.length <= 1_000);
+});
+
+test("htmlToText stays linear on unclosed tags and CDATA markers", () => {
+  const start = performance.now();
+  htmlToText("<a".repeat(10_000));
+  htmlToText("<![CDATA[".repeat(2_000)); // a body is cut to 20,000 characters before this runs
+  assert.ok(performance.now() - start < 200);
+});
+
+test("titles are cut to 1,000 characters and bodies to 20,000 before text work", () => {
+  const [i] = parseNewsFeed(rss(item("x".repeat(5_000), `<description>${"word ".repeat(20_000)}</description>`)));
+  assert.equal(i.title.length, 1_000);
+  assert.ok(i.summary.length <= 321);
+});
+
+test("only the newest max items get text work", () => {
+  const xml = rss([1, 2, 3, 4].map((d) => item(`Post ${d}`, `<pubDate>Mon, 0${d} Dec 2026 10:00:00 GMT</pubDate>`)).join(""));
+  assert.deepEqual(parseNewsFeed(xml, { max: 2 }).map((i) => i.title), ["Post 4", "Post 3"]);
+});
+
+test("escaped markup in a title stays as text", () => {
+  const [i] = parseNewsFeed(rss(item("Using &lt;div&gt; in HTML")));
+  assert.equal(i.title, "Using <div> in HTML");
+});
+
+test("named zones JS rejects (CET, BST) parse to the right instant", () => {
+  const dates = parseNewsFeed(rss(item("Berlin post", "<pubDate>Mon, 07 Dec 2026 10:00:00 CET</pubDate>") + item("London post", "<pubDate>Mon, 07 Jul 2026 10:00:00 BST</pubDate>")));
+  assert.deepEqual(dates.map((d) => d.publishedAt?.toISOString()).sort(), ["2026-07-07T09:00:00.000Z", "2026-12-07T09:00:00.000Z"]);
+});
