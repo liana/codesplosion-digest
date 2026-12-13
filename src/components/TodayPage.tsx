@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { TodayView } from "../contracts/views.ts";
 import { useBanner } from "../hooks/useBanner.ts";
 import { useClock } from "../hooks/useClock.ts";
+import { usePriority } from "../hooks/usePriority.ts";
+import { useShutdown } from "../hooks/useShutdown.ts";
+import { useTasks } from "../hooks/useTasks.ts";
 import { dayChanged, dayKey, minutesNow, minutesOf } from "../lib/dates.ts";
 import { TODAY } from "../config/today.ts";
 import { bannerDefaultExpanded } from "../lib/workday.ts";
@@ -15,6 +18,9 @@ import { SideColumn } from "./SideColumn.tsx";
 export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: string }) {
   const now = useClock(serverNow);
   const { banner, refreshing, settled, refresh, setMood, moodError } = useBanner(view.banner);
+  const tasks = useTasks(view.tasks);
+  const shutdown = useShutdown(view.shutdown);
+  const priority = usePriority(view.priority);
   const router = useRouter();
   const reloadedFor = useRef<string | null>(null);
   // Past midnight the loaded data is yesterday's. Reload it on the server; the page remounts on the new date.
@@ -39,7 +45,15 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
 
   const refreshAll = async () => {
     setManual({}); // a refresh resets dossiers to open-until-the-meeting-ends
-    await refresh();
+    await Promise.all([refresh(), tasks.refresh(), shutdown.refresh()]);
+  };
+
+  // A completed task also changes what shipped and the unfinished count; roll-forward also changes today's task list.
+  const completeTask = async (id: string, title: string) => {
+    if (await tasks.complete(id, title)) await shutdown.refresh();
+  };
+  const rollForward = async () => {
+    if (await shutdown.rollForward()) await tasks.refresh();
   };
 
   return (
@@ -50,7 +64,7 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
         <div className="layout">
           <Rail
             dossiers={view.dossiers.data}
-            shutdown={view.shutdown.data}
+            shutdown={shutdown}
             now={now}
             manual={manual}
             forcedShutdown={forcedShutdown}
@@ -61,8 +75,9 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
               })
             }
             onShutNow={() => setForcedShutdown(true)}
+            onRollForward={rollForward}
           />
-          <SideColumn priority={view.priority} tasks={view.tasks} pulse={view.pulse} />
+          <SideColumn date={view.date} priority={priority} tasks={tasks} onCompleteTask={completeTask} pulse={view.pulse} />
         </div>
       </main>
     </>

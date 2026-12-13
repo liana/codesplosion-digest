@@ -1,26 +1,32 @@
 "use client";
 import { useState } from "react";
-import type { ShutdownView } from "../lib/view-types.ts";
-import { hhmmText, longDay, weekdayName } from "../lib/dates.ts";
+import type { ShutdownControls } from "../hooks/useShutdown.ts";
+import { clockText, hhmmText, longDay, weekdayName } from "../lib/dates.ts";
 import { TODAY } from "../config/today.ts";
-import { ACCOUNT_TITLE } from "./Status.tsx";
 
-type Props = { data: ShutdownView; open: boolean; onShutNow: () => void };
+type Props = { shutdown: ShutdownControls; open: boolean; onShutNow: () => void; onRollForward: () => void };
 
-export function Shutdown({ data, open, onShutNow }: Props) {
-  const [editing, setEditing] = useState(false);
+export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
+  const { section, error, saveNote, savePriority, shutDown } = shutdown;
+  const data = section.data;
   const next = weekdayName(data.nextBusinessDay);
   const shipped = data.shippedTasks.length;
   const commits = data.shippedCommits.length;
   const t = data.tomorrow;
+  const [note, setNote] = useState(data.shippedNote ?? "");
+  const [priority, setPriority] = useState(t.text ?? t.draft?.text ?? "");
+  const shutAt = data.shutdownAt ? clockText(new Date(data.shutdownAt)) : null;
   return (
     <div className="card">
       <div className="card-head">
         <h2>Shutdown</h2>
         {!open && (
           <>
-            <span className="meta">Opens at {hhmmText(TODAY.shutdownAt)} · {shipped} tasks and {commits} commits shipped · {data.unfinishedCount} unfinished</span>
-            <span className="right"><button type="button" className="btn" onClick={onShutNow}>Shut down now</button></span>
+            <span className="meta">
+              {shutAt ? `Shut down at ${shutAt} · ` : `Opens at ${hhmmText(TODAY.shutdownAt)} · `}
+              {shipped} tasks and {commits} commits shipped · {data.unfinishedCount} unfinished
+            </span>
+            {!shutAt && <span className="right"><button type="button" className="btn" onClick={onShutNow}>Shut down now</button></span>}
           </>
         )}
       </div>
@@ -35,34 +41,45 @@ export function Shutdown({ data, open, onShutNow }: Props) {
                   <li key={c.sha}><span className="k">Commit</span><span>{c.message} <code>{c.repo} · {c.sha}</code></span></li>
                 ))}
               </ul>
-              <input className="note-in" placeholder="Add a line about what shipped" maxLength={280} aria-label="Add a line about what shipped" disabled title={ACCOUNT_TITLE} />
+              <input
+                className="note-in"
+                placeholder="Add a line about what shipped"
+                maxLength={280}
+                aria-label="Add a line about what shipped"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                onBlur={() => note.trim() !== (data.shippedNote ?? "") && void saveNote(note)}
+              />
             </div>
             <div>
               <div className="roll">
                 <h3 className="label">Unfinished</h3>
-                <p>{data.unfinishedCount} tasks are still due today. Roll forward moves them to <strong>{longDay(data.nextBusinessDay)}</strong>.</p>
-                <button type="button" className="btn" disabled title={ACCOUNT_TITLE}>Move {data.unfinishedCount} tasks to {next}</button>
+                {data.rolledForwardAt ? (
+                  <p>Unfinished tasks moved to <strong>{longDay(data.nextBusinessDay)}</strong> at {clockText(new Date(data.rolledForwardAt))}.</p>
+                ) : (
+                  <p>{data.unfinishedCount} tasks are still due today or earlier. Roll forward moves them to <strong>{longDay(data.nextBusinessDay)}</strong>.</p>
+                )}
+                {(!data.rolledForwardAt || data.unfinishedCount > 0) && (
+                  <button type="button" className="btn" onClick={onRollForward} disabled={data.unfinishedCount === 0}>Move {data.unfinishedCount} tasks to {next}</button>
+                )}
               </div>
               <div className="tomorrow">
-                <h3 className="label">Tomorrow&apos;s priority · {t.text ? `saved for ${next}` : "drafted"}</h3>
-                {editing ? (
-                  <textarea className="note-in" maxLength={200} rows={2} defaultValue={t.text ?? t.draft?.text ?? ""} aria-label="Tomorrow's priority" />
-                ) : (
-                  <p className="draft">{t.text ?? t.draft?.text ?? "No priority yet."}</p>
-                )}
-                {!editing && !t.text && t.draft && (
+                <h3 className="label">Tomorrow&apos;s priority · {t.text ? `saved for ${next}` : `for ${next}`}</h3>
+                <textarea className="note-in" maxLength={200} rows={2} value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Tomorrow's priority" placeholder="What is the one thing for tomorrow?" />
+                {!t.text && t.draft && priority === t.draft.text && (
                   <p className="cites">Drafted from: {t.draft.citations.map((c) => `${c.kind} “${c.label}”`).join(" · ")}</p>
                 )}
                 <div className="row">
-                  <button type="button" className="btn solid" disabled title={ACCOUNT_TITLE}>Save priority</button>
-                  <button type="button" className="btn quiet" onClick={() => setEditing((e) => !e)}>{editing ? "Cancel" : "Edit"}</button>
+                  <button type="button" className="btn solid" onClick={() => void savePriority(priority)} disabled={!priority.trim() || priority.trim() === t.text}>Save priority</button>
                 </div>
               </div>
             </div>
           </div>
+          {error && <p className="status problem-line" role="alert">{error}</p>}
+          {section.status.failures.map((f) => <p className="status problem-line" key={f.source}>{f.message}</p>)}
           <div className="shut-foot">
-            <small>Shutdown records the day, then the page rests until morning.</small>
-            <button type="button" className="btn solid" disabled title={ACCOUNT_TITLE}>Shut down for today</button>
+            <small>{shutAt ? `Shut down at ${shutAt}.` : "Shutdown records the day, then the page rests until morning."}</small>
+            <button type="button" className="btn solid" onClick={() => void shutDown()} disabled={shutAt !== null}>{shutAt ? "Shut down" : "Shut down for today"}</button>
           </div>
         </div>
       )}
