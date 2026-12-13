@@ -24,7 +24,12 @@ async function dailyContent(
   const cached = await db.dailyContent.findUnique({ where: { date_kind: { date, kind } } });
   if (cached) return { text: cached.text, author: cached.author ?? undefined, url: cached.url ?? undefined };
   const fresh = await get();
-  await db.dailyContent.create({ data: { date, kind, text: fresh.text, author: fresh.author, url: fresh.url } });
+  // Upsert, so two overlapping refreshes never fail on the unique (date, kind) row.
+  await db.dailyContent.upsert({
+    where: { date_kind: { date, kind } },
+    create: { date, kind, text: fresh.text, author: fresh.author, url: fresh.url },
+    update: {},
+  });
   return fresh;
 }
 
@@ -74,14 +79,18 @@ export async function refreshContext(db: Db, now: Date, coords?: Coords): Promis
   const date = dayKey(now);
   const run = await db.refreshRun.create({ data: { scope: "CONTEXT", date, startedAt: now } });
   const failures: SourceFailure[] = [];
-  const [weather] = await Promise.all([
-    fetchWeather(coords).catch(() => (failures.push(fail("Open-Meteo", "Weather")), null)),
-    dailyContent(db, date, "QUOTE", fetchQuote).catch(() => (failures.push(fail("stoic-quotes.com", "The quote")), null)),
-    dailyContent(db, date, "HOROSCOPE", async () => {
-      const h = await fetchHoroscope(now);
-      return { text: h.text, url: h.url };
-    }).catch(() => (failures.push(fail("Astrostyle", "The horoscope")), null)),
-  ]);
-  await db.refreshRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), failures } });
+  let weather: Banner["weather"] = null;
+  try {
+    [weather] = await Promise.all([
+      fetchWeather(coords).catch(() => (failures.push(fail("Open-Meteo", "Weather")), null)),
+      dailyContent(db, date, "QUOTE", fetchQuote).catch(() => (failures.push(fail("stoic-quotes.com", "The quote")), null)),
+      dailyContent(db, date, "HOROSCOPE", async () => {
+        const h = await fetchHoroscope(now);
+        return { text: h.text, url: h.url };
+      }).catch(() => (failures.push(fail("Astrostyle", "The horoscope")), null)),
+    ]);
+  } finally {
+    await db.refreshRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), failures } });
+  }
   return getBanner(db, now, weather);
 }

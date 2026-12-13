@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import type { TodayView } from "../contracts/views.ts";
 import { useBanner } from "../hooks/useBanner.ts";
 import { useClock } from "../hooks/useClock.ts";
-import { minutesNow, minutesOf } from "../lib/dates.ts";
+import { dayChanged, dayKey, minutesNow, minutesOf } from "../lib/dates.ts";
 import { TODAY } from "../config/today.ts";
 import { bannerDefaultExpanded } from "../lib/workday.ts";
 import { ContextBanner } from "./ContextBanner.tsx";
@@ -13,7 +14,16 @@ import { SideColumn } from "./SideColumn.tsx";
 
 export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: string }) {
   const now = useClock(serverNow);
-  const { banner, refreshing, refresh, setMood, moodError } = useBanner(view.banner);
+  const { banner, refreshing, settled, refresh, setMood, moodError } = useBanner(view.banner);
+  const router = useRouter();
+  const reloadedFor = useRef<string | null>(null);
+  // Past midnight the loaded data is yesterday's. Reload it on the server; the page remounts on the new date.
+  useEffect(() => {
+    if (dayChanged(view.date, now) && reloadedFor.current !== dayKey(now)) {
+      reloadedFor.current = dayKey(now);
+      router.refresh();
+    }
+  }, [view.date, now, router]);
   const [manual, setManual] = useState<Record<string, boolean>>({});
   const [forcedShutdown, setForcedShutdown] = useState(false);
   const [expanded, setExpanded] = useState(view.banner.defaultExpanded);
@@ -36,7 +46,7 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
     <>
       <Header current="/" refreshedAt={banner.status.refreshedAt} refreshing={refreshing} onRefresh={refreshAll} />
       <main>
-        <ContextBanner banner={banner} now={now} expanded={expanded} moodError={moodError} onToggle={() => setExpanded((e) => !e)} onMood={setMood} />
+        <ContextBanner banner={banner} now={now} expanded={expanded} moodError={moodError} weatherSettled={settled} onToggle={() => setExpanded((e) => !e)} onMood={setMood} />
         <div className="layout">
           <Rail
             dossiers={view.dossiers.data}

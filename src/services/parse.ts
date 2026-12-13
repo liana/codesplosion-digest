@@ -17,10 +17,11 @@ function decodeOnce(raw: string): string {
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
     .replace(/<[^>]+>/g, " ")
     .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
-      if (ENTITIES[e.toLowerCase()]) return ENTITIES[e.toLowerCase()];
-      if (e.startsWith("#x")) return String.fromCodePoint(parseInt(e.slice(2), 16));
-      if (e.startsWith("#")) return String.fromCodePoint(Number(e.slice(1)));
-      return m;
+      const known = ENTITIES[e.toLowerCase()];
+      if (known) return known;
+      if (!e.startsWith("#")) return m;
+      const code = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+      return Number.isInteger(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m; // out of range stays as written
     })
     .replace(/\s+/g, " ")
     .trim();

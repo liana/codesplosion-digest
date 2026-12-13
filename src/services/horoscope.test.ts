@@ -23,3 +23,10 @@ test("html entities decode, including double-escaped ones", () => {
   assert.equal(stripHtml("Hims &amp;amp; Hers"), "Hims & Hers");
   assert.equal(stripHtml("<p>It&#8217;s fine</p>"), "It’s fine");
 });
+
+test("character references decode, hex with x or X, and a bad code point keeps its original text", () => {
+  assert.equal(stripHtml("&#x41;&#X42;&#67;"), "ABC");
+  assert.equal(stripHtml("a &#99999999; b"), "a &#99999999; b");
+  assert.equal(stripHtml("a &#xFFFFFFFF; b"), "a &#xFFFFFFFF; b");
+  assert.equal(stripHtml("&bogus; stays"), "&bogus; stays");
+});

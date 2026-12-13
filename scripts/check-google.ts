@@ -87,7 +87,8 @@ function waitForCode(state: string): Promise<string> {
       clearTimeout(timer);
       server.close();
       server.closeAllConnections();
-      err ? reject(err) : resolve(code!);
+      if (err) reject(err);
+      else resolve(code!);
     }
     server.on("error", (err: NodeJS.ErrnoException) =>
       reject(err.code === "EADDRINUSE" ? new Error(`Port ${PORT} is in use. Stop whatever is listening on it and rerun.`) : err),

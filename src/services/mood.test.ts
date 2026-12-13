@@ -55,6 +55,12 @@ test("import converts old / 2 + 1, keeps morning and evening only, and drops the
   ]);
 });
 
+test("import skips null and primitive entries instead of crashing", () => {
+  const rows = parseMoodExport([null, 7, "x", [], { date: "2026-07-16T00:00:00.000+00:00", morning: 8, evening: null }]);
+  assert.deepEqual(rows, [{ date: "2026-07-16", morning: 5, evening: null }]);
+  assert.throws(() => parseMoodExport({}), /JSON array/);
+});
+
 test("running the import twice changes nothing, and keeps later edits", async () => {
   const { db, cleanup } = await tempDb();
   try {

@@ -7,6 +7,11 @@ export function dayKey(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// True once the clock has passed midnight since the page's data was loaded.
+export function dayChanged(viewDate: string, now: Date): boolean {
+  return dayKey(now) !== viewDate;
+}
+
 // A "YYYY-MM-DD" key as a local-noon Date, safe against DST shifts.
 export function fromDayKey(key: string): Date {
   const [y, m, d] = key.split("-").map(Number);

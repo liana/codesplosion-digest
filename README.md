@@ -39,7 +39,7 @@ Every external source has a confirmed access path from the access checks of Dec 
 
 ## Working on it
 
-Secrets live only in `private/secrets.env`, which is gitignored and written by `npm run setup:secrets`. `npm run verify` runs the secret check and the tests and is required before every commit. `CLAUDE.md` describes the build workflow, and `docs/build-plan.md` holds the approved plan and its dated decisions.
+Secrets live only in `private/secrets.env`, which is gitignored and written by `npm run setup:secrets`. `npm run verify` runs the secret check, lint, typecheck and the tests, and is required before every commit. `CLAUDE.md` describes the build workflow, and `docs/build-plan.md` holds the approved plan and its dated decisions.
 
 ## Setup
 
@@ -52,7 +52,7 @@ Use Node 26 (`.nvmrc`). On a fresh clone:
 5. `npm run import:mood` loads `private/mood-export.json` into the mood history. Running it twice changes nothing.
 6. `npm run dev` serves the app on `http://127.0.0.1:3000`. The dev and start servers bind to 127.0.0.1 only.
 
-Before a commit, run `npm run verify`. After `npm run build`, `npm run smoke` starts the built app on a free local port with a throwaway database and invented context sources, then clicks through Today in Chromium. The first run needs `npx playwright install chromium`.
+Before a commit, run `npm run verify`, which runs the secret check, lint, typecheck and the tests. After `npm run build`, `npm run smoke` starts the built app on a free local port with a throwaway database and invented context sources, then clicks through Today in Chromium. The first run needs `npx playwright install chromium`.
 
 ## Claude Code configuration
 
@@ -62,3 +62,9 @@ Two machine-wide pieces live in `~/.claude`, outside this repo, and are copied b
 - **Status line** (`~/.claude/statusline-context.sh`) shows the current context size after the standard status line. Add it as `"statusLine": { "type": "command", "command": "$HOME/.claude/statusline-context.sh", "refreshInterval": 300 }`.
 
 Make both scripts executable with `chmod +x`.
+
+## Commands
+
+`npm run dev` · `npm run build` · `npm run start` · `npm run verify` · `npm test` · `npm run lint` · `npm run typecheck` · `npm run smoke` · `npm run import:mood` · `npm run pack:private` · `npm run check:secrets` · `npm run setup:secrets` · `npm run check:google` · `npm run hooks`
+
+`build` downloads the three web fonts once and serves them from the app afterward.

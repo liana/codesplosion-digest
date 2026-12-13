@@ -53,11 +53,13 @@ export type LegacyMood = { date: string; morning: number | null; evening: number
 export function parseMoodExport(raw: unknown): Row[] {
   if (!Array.isArray(raw)) throw new Error("The mood export must be a JSON array.");
   const rows: Row[] = [];
-  for (const e of raw as Record<string, unknown>[]) {
-    const date = typeof e.date === "string" ? e.date.slice(0, 10) : "";
+  for (const e of raw as unknown[]) {
+    if (e === null || typeof e !== "object") continue;
+    const entry = e as Record<string, unknown>;
+    const date = typeof entry.date === "string" ? entry.date.slice(0, 10) : "";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
     const num = (v: unknown) => (typeof v === "number" ? v : null);
-    const row = { date, morning: convertLegacyMood(num(e.morning)), evening: convertLegacyMood(num(e.evening)) };
+    const row = { date, morning: convertLegacyMood(num(entry.morning)), evening: convertLegacyMood(num(entry.evening)) };
     if (row.morning !== null || row.evening !== null) rows.push(row);
   }
   return rows;

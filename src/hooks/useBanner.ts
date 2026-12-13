@@ -11,6 +11,7 @@ export function useBanner(initial: Banner) {
   const [banner, setBanner] = useState(initial);
   const [refreshing, setRefreshing] = useState(false);
   const [moodError, setMoodError] = useState<string | null>(null);
+  const [settled, setSettled] = useState(false); // a refresh has finished, so a missing weather means it failed
   const getCoords = useGeolocation();
   const started = useRef(false);
 
@@ -18,17 +19,22 @@ export function useBanner(initial: Banner) {
     setRefreshing(true);
     try {
       const coords = await getCoords();
-      const q = coords ? `?lat=${coords.lat}&lon=${coords.lon}` : "";
-      const res = await fetch(`/api/weather${q}`);
+      const res = await fetch("/api/refresh", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scope: "CONTEXT", ...(coords ? { coords } : {}) }),
+      });
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()) as Banner;
-      setBanner((b) => ({ ...next, today: b.today, history: b.history })); // mood saves are the source of truth for mood
+      // Mood saves are the source of truth for mood, and the last good weather stays when this refresh could not get any.
+      setBanner((b) => ({ ...next, weather: next.weather ?? b.weather, today: b.today, history: b.history }));
     } catch {
       setBanner((b) => ({
         ...b,
-        status: { ...b.status, failures: [{ source: "the app", message: "The banner didn't refresh. Refresh to try again." }] },
+        status: { ...b.status, failures: [{ source: "the app", message: "Refresh didn't reach the app. Try again." }] },
       }));
     } finally {
+      setSettled(true);
       setRefreshing(false);
     }
   }, [getCoords]);
@@ -51,5 +57,5 @@ export function useBanner(initial: Banner) {
     }
   }, []);
 
-  return { banner, refreshing, refresh, setMood, moodError };
+  return { banner, refreshing, settled, refresh, setMood, moodError };
 }
