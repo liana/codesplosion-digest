@@ -14,5 +14,5 @@ Run this in Plan Mode. Nothing is written until the user approves the lane split
    - Write the contracts on `main`, run `npm run verify`, and commit them.
    - For each lane, fill `docs/templates/lane-brief.md` and save it to `private/lanes/{slice}-{lane}.md`.
    - Create each worktree: `git worktree add ../CodesplosionDigest-wt/{slice}-{lane} -b {slice}/{lane}`, then copy `private/` into it so the lane can run the app.
-4. Slices 1 and 2: launch one builder subagent per lane, each given its brief and told to work only inside its worktree. From slice 3: tell the user which folder to open a `claude` session in for each lane, and to paste the brief as the first message.
+4. Tell the user which folder to open a `claude` session in for each lane, and to paste the brief as the first message. When several streams run at once (a wave), commit the seams on `main` before creating worktrees: stub modules with final signatures for every file two streams would otherwise share.
 5. End with one line: "Checkpoint: lanes running. When each reports back, its lane gate runs next."

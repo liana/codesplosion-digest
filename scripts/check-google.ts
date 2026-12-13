@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { execFile } from "node:child_process";
 import { parseEnv } from "./secrets-env.ts";
 import { readSecretsText, saveSecrets } from "./secrets-file.ts";
+import { GMAIL_LABELS, GOOGLE_ACCOUNTS, TASK_LISTS } from "../src/config/google.ts";
 import { base64url, isUnderLabel, missingScopes, pkcePair, senderOf, tally } from "./google-check-lib.ts";
 
 // Loopback only, and only until Google redirects back. Must match the redirect URI on the OAuth client.
@@ -16,28 +17,16 @@ const CALLBACK_PATH = "/api/auth/google/callback";
 const REDIRECT_URI = `http://${HOST}:${PORT}${CALLBACK_PATH}`;
 const SIGN_IN_TIMEOUT_MS = 5 * 60_000;
 
-// The only labels the app reads (build plan, Accounts and secrets).
-// Gmail does not count mail in a sub-label as being in its parent, so OOP is listed on its own.
-const GMAIL_LABELS = ["0.Codesplosion", "Newsletters/AI News", "Newsletters/Healthcare News", "Newsletters/Healthcare News/OOP"];
-const CLIENT_LABEL = "0.Codesplosion"; // client mail, plus every sub-label under it: sender domains only, no names
+// The only labels the app reads, and the two accounts, come from src/config/google.ts.
+const CLIENT_LABEL = GMAIL_LABELS.client; // client mail, plus every sub-label under it: sender domains only, no names
+const LABEL_NAMES: string[] = Object.values(GMAIL_LABELS);
 const SCAN_DAYS = 30;
 const SAMPLE_PER_LABEL = 50;
-const TEST_TASK_LIST = "Codesplosion Digest test";
+const TEST_TASK_LIST = TASK_LISTS.test.title;
 
-const SCOPE = "https://www.googleapis.com/auth/";
 const ACCOUNTS = [
-  {
-    key: "GOOGLE_REFRESH_TOKEN_WORK",
-    label: "work account (info@codesplosion.com): Calendar and Tasks",
-    scopes: [`${SCOPE}calendar.readonly`, `${SCOPE}tasks`],
-    loginHint: "info@codesplosion.com",
-  },
-  {
-    key: "GOOGLE_REFRESH_TOKEN_MAIL",
-    label: "personal Gmail account: Gmail read",
-    scopes: [`${SCOPE}gmail.readonly`],
-    loginHint: undefined,
-  },
+  { key: GOOGLE_ACCOUNTS.work.secretKey, ...GOOGLE_ACCOUNTS.work },
+  { key: GOOGLE_ACCOUNTS.mail.secretKey, ...GOOGLE_ACCOUNTS.mail },
 ] as const;
 type Account = (typeof ACCOUNTS)[number];
 
@@ -198,7 +187,7 @@ async function checkMail(token: string) {
   const { labels = [] } = await get<{ labels?: { id: string; name: string; type: string }[] }>(token, `${gmail}/labels`);
   const notFound: string[] = [];
   const clientSubLabels = labels.map((l) => l.name).filter((n) => n !== CLIENT_LABEL && isUnderLabel(n, CLIENT_LABEL)).sort();
-  for (const name of [...GMAIL_LABELS, ...clientSubLabels]) {
+  for (const name of [...LABEL_NAMES, ...clientSubLabels]) {
     const label = labels.find((l) => l.name === name);
     if (!label) {
       const near = labels.filter((l) => l.type === "user" && /news|codesplosion/i.test(l.name)).map((l) => l.name);

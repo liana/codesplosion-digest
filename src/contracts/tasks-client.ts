@@ -1,0 +1,31 @@
+// The seam between the Tasks and Shutdown services and Google Tasks. The slice 2 builder implements it over REST
+// in src/lib/google/; tests replace it with a stub. These are the only Google Tasks calls the app makes:
+// one read and exactly two writes (build plan, Data sources).
+import type { DateKey } from "./shared.ts";
+
+export type RawTask = {
+  id: string;
+  title: string;
+  due: DateKey | null; // Google stores a due date only; null for a task with no date
+  completedOn: DateKey | null; // the local day it was completed, or null while open
+};
+
+export interface TasksClient {
+  // Unfinished tasks due on or before `dueOnOrBefore`, plus tasks completed on `completedOn`.
+  list(query: { dueOnOrBefore: DateKey; completedOn: DateKey }): Promise<RawTask[]>;
+  // Write 1 of 2: mark one task complete.
+  complete(taskId: string): Promise<void>;
+  // Write 2 of 2: move one task's due date. Only roll-forward calls it.
+  setDue(taskId: string, due: DateKey): Promise<void>;
+}
+
+// Thrown by the client when the work account's token is missing or revoked. Services turn it into the section
+// failure "Google sign-in needed: run npm run check:google -- --sign-in".
+export class GoogleSignInNeeded extends Error {
+  readonly account: "work" | "mail";
+  constructor(account: "work" | "mail") {
+    super(`Google ${account} account sign-in needed`);
+    this.account = account;
+    this.name = "GoogleSignInNeeded";
+  }
+}

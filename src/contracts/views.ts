@@ -117,6 +117,7 @@ export const Dossier = z.object({
 export type Dossier = z.infer<typeof Dossier>;
 
 // ── Today's tasks ──────────────────────────────────────────
+// Unfinished tasks due today or earlier, plus tasks completed today (decided Dec 13). `due` keeps the task's own date, so an overdue one shows as overdue.
 
 export const Task = z.object({
   id: z.string(),

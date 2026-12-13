@@ -77,7 +77,7 @@ Each goal answers one part of the problem stated in Module A.
 
 ## Module D: Requirements and Out of Scope
 
-Locked Dec 10, 2026. Amended Dec 13: the Today page is a day itinerary (meetings and shutdown in time order, with an all-day column for the priority, tasks and Pulse) in place of an accordion stack; the open-items row is removed; the brief is a plain summary whose statements still pass the quote check.
+Locked Dec 10, 2026. Amended Dec 13: the Today page is a day itinerary (meetings and shutdown in time order, with an all-day column for the priority, tasks and Pulse) in place of an accordion stack; the open-items row is removed; the brief is a plain summary whose statements still pass the quote check. Amended Dec 13 (waves): slices 3 and 4 split into 3a/3b and 4a/4b, and today's tasks include overdue ones.
 
 Requirements are grouped by the screen or section they belong to. Each row says what the consultant can do or see and why, and the Stage column gives the build slice that delivers it.
 
@@ -87,8 +87,8 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 |---|---|---|
 | The user shall open the app to a fresh refresh of every section and refresh any section on demand | The day starts on current data, with no background schedule running | 1 |
 | The user shall see each section's last refresh time and a plain message naming any source that failed | A failed source is visible, never silently empty | 1 |
-| The user shall see every collected fact even when an AI step fails or the weekly AI cap is reached | The facts are the value, and AI only condenses them | 3 |
-| The app shall record each day's refresh time, shutdown completion, morning priority and dossier readiness | The Module B KPIs are counted from these records | 1–3 |
+| The user shall see every collected fact even when an AI step fails or the weekly AI cap is reached | The facts are the value, and AI only condenses them | 3b |
+| The app shall record each day's refresh time, shutdown completion, morning priority and dossier readiness | The Module B KPIs are counted from these records | 1–3b |
 
 ### Context banner
 
@@ -111,19 +111,19 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 
 | Requirement | Rationale | Stage |
 |---|---|---|
-| The user shall see a dossier for each of today's meetings with at least one other attendee, and calendar entries with no other attendee stay out of the section | A meeting is a conversation with someone, and every one gets prepared | 3 |
-| The user shall see each meeting's attendees and their last 5 email threads by subject, date and opening line, each linked | Recent history with each person is on one screen | 3 |
-| The user shall see the attendees' company, whether it is a prospect or a contract, its website's own description, its recent news and a link to its notes page | The consultant knows where the relationship stands and can open the notes in one click | 3 |
-| The user shall see a brief of 2 to 4 statements that summarizes the meeting's facts | A quick read before the call; the email and notes are one click away | 3 |
-| The user shall never see a brief statement whose quote is missing from its source | The brief stays faithful to the consultant's own records | 3 |
-| The user shall see "Couldn't write the brief" when a brief fails, with every fact still shown | A failure costs only the summary | 3 |
-| The user shall see every dossier open on refresh, see each one collapse when its meeting ends, and open or collapse any dossier by hand | The page follows the day | 3 |
+| The user shall see a dossier for each of today's meetings with at least one other attendee, and calendar entries with no other attendee stay out of the section | A meeting is a conversation with someone, and every one gets prepared | 3b |
+| The user shall see each meeting's attendees and their last 5 email threads by subject, date and opening line, each linked | Recent history with each person is on one screen | 3b |
+| The user shall see the attendees' company, whether it is a prospect or a contract, its website's own description, its recent news and a link to its notes page | The consultant knows where the relationship stands and can open the notes in one click | 3b |
+| The user shall see a brief of 2 to 4 statements that summarizes the meeting's facts | A quick read before the call; the email and notes are one click away | 3b |
+| The user shall never see a brief statement whose quote is missing from its source | The brief stays faithful to the consultant's own records | 3a, 3b |
+| The user shall see "Couldn't write the brief" when a brief fails, with every fact still shown | A failure costs only the summary | 3b |
+| The user shall see every dossier open on refresh, see each one collapse when its meeting ends, and open or collapse any dossier by hand | The page follows the day | 3b |
 
 ### Today's tasks
 
 | Requirement | Rationale | Stage |
 |---|---|---|
-| The user shall see today's tasks and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
+| The user shall see today's tasks, including overdue ones, and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
 | The user shall see today's tasks in the all-day column beside the meetings | Tasks last all day, so they stay in view | 2 |
 
 ### Pulse
@@ -141,17 +141,17 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 |---|---|---|
 | The user shall see what shipped today, from completed tasks and code commits, and add a line of their own | The day leaves a record | 2 |
 | The user shall move every unfinished task to the next business day in one click | Roll-forward replaces moving tasks one at a time | 2 |
-| The user shall type tomorrow's priority, or edit and accept a drafted one that cites a real task or meeting | Tomorrow starts decided, on real work | 2, draft 3 |
+| The user shall type tomorrow's priority, or edit and accept a drafted one that cites a real task or meeting | Tomorrow starts decided, on real work | 2, draft 3b |
 | The user shall see shutdown open at 4:30 PM and shut down early at any time | The day ends on schedule or sooner | 2 |
 
 ### Newsletter pages
 
 | Requirement | Rationale | Stage |
 |---|---|---|
-| The user shall read three pages: AI, Healthcare, and Home & Design | Each client's industry has its own reading | 4 |
-| The user shall see each item's own title and summary, or a newsletter's subject, sender and opening lines, linked to the original | Items appear as their publishers wrote them | 4 |
-| The user shall see items only from sources the app reads in full, a feed or a newsletter in the inbox | Every entry carries its own title and summary, so the page reads without opening another site | 4 |
-| The user shall see a flag on any source with nothing published in 30 days | A dead feed gets noticed | 4 |
+| The user shall read three pages: AI, Healthcare, and Home & Design | Each client's industry has its own reading | 4a |
+| The user shall see each item's own title and summary, or a newsletter's subject, sender and opening lines, linked to the original | Items appear as their publishers wrote them | 4a, 4b |
+| The user shall see items only from sources the app reads in full, a feed or a newsletter in the inbox | Every entry carries its own title and summary, so the page reads without opening another site | 4a, 4b |
+| The user shall see a flag on any source with nothing published in 30 days | A dead feed gets noticed | 4a |
 
 ### Out of scope
 

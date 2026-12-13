@@ -4,6 +4,7 @@
 export const SECRET_KEYS = [
   { name: "GOOGLE_CLIENT_ID", label: "Google OAuth client ID" },
   { name: "GOOGLE_CLIENT_SECRET", label: "Google OAuth client secret" },
+  { name: "ANTHROPIC_API_KEY", label: "Anthropic API key (model calls)" },
   { name: "ANTHROPIC_ADMIN_KEY", label: "Anthropic Admin key" },
   { name: "GITHUB_TOKEN", label: "GitHub fine-grained read-only token" },
   { name: "NOTION_TOKEN", label: "Notion \"Codesplosion\" connection token" },

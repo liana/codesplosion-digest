@@ -158,12 +158,18 @@ Models change often, so nothing in the app names a model except one tier map.
    - `npm run setup:secrets` (hidden-input prompts) built here so the checks can store keys.
 3. **Tech stack and AI guidelines docs.** Next.js App Router, Prisma with SQLite (libsql), Zod, the Sproutworks CSS tokens. Google and Notion over plain REST with a small auth library; each dependency evaluated before install.
 4. **Schema, contracts (Zod), AI output schemas, README (done Dec 13):** `prisma/schema.prisma`, `src/contracts/`, `README.md`.
-5. **Slices**, each approved up front and built end to end:
-   1. **Shell and context banner:** nav, the itinerary on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
-   2. **Google sign-in, Tasks and Shutdown:** the smallest end-to-end test of Google sign-in, including both writes. The priority field starts empty to type until the gateway lands in slice 3.
-   3. **Dossiers:** Calendar, Gmail threads and Notion facts first, then the AI gateway, budget, brief and its eval set. The shutdown priority draft switches on here.
-   4. **Newsletters:** the AI, Healthcare and Home & Design pages.
-   5. **Pulse:** Anthropic usage and cost, Claude Code context use (sessions past 150K and 200K this week, the largest, tokens by project and day, beside Anthropic spend), and GitHub. Shares nothing with slice 4, so the two run in parallel.
+5. **Slices**, each approved up front and built end to end. After slice 1 they run in two waves (decided Dec 13): the contracts already cover every slice, and only part of the work waits on Google.
+   1. **Shell and context banner (done Dec 13):** nav, the itinerary on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
+   2. **Google Tasks and Shutdown (wave 1):** the smallest end-to-end test of the Google tokens, including both writes. The app reads the refresh tokens that `npm run check:google` saves and serves no sign-in route; a missing or revoked token shows the command to run (decided Dec 13). Tasks come from the work account's default list. Today shows unfinished tasks due today or earlier plus tasks completed today, and roll-forward moves every unfinished task due on or before today (decided Dec 13). The priority field starts empty to type until 3b.
+   3. **Dossiers,** split in two:
+      - **3a (wave 1):** the AI gateway, budget, both prompts and their eval sets on invented fixtures, and the Notion reads (companies, stage, subject pages, domain matching). Nothing new on screen.
+      - **3b (wave 2, after slice 2):** dossiers wired to Calendar and Gmail threads, the brief live, and the shutdown priority draft.
+   4. **Newsletters,** split in two:
+      - **4a (wave 1):** the AI, Healthcare and Home & Design pages from public feeds.
+      - **4b (wave 2, after slice 2):** the inbox newsletters from the Gmail labels.
+   5. **Pulse (wave 1):** Anthropic usage and cost, Claude Code context use (sessions past 150K and 200K this week, the largest, tokens by project and day, beside Anthropic spend), and GitHub commits, which Shutdown also shows.
+
+   Before a wave's worktrees exist, the main session commits the contracts, config and seams on `main`: stub modules with their final signatures, a refresh dispatch map, split side-column cards, one style file per stream and every dependency installed. Each stream then fills in only the files it owns. Streams merge in the order they finish, except that slice 2 merges as soon as its gate passes because wave 2 waits on it. Each merge passes its own integration gate, and the streams still open rebase onto the new `main`.
    Packaging: `npm run pack:private` is built in slice 1, and the README lists the Claude Code setup to copy (context guard hook, status line, their settings entries).
    UI follows the frontend design process before component code: token system from Sproutworks, wireframes, critique, approval.
 
@@ -172,7 +178,7 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 
 **1. Slice start (main session, Plan Mode).** `/slice-start` reads the slice, then the contracts are written first: Zod types in `src/contracts` and Prisma models, committed on `main`. Contracts are the seam that lets lanes run in parallel without guessing each other's shapes.
 
-**2. Lanes in worktrees.** Each lane has its own branch and worktree and a lane brief. Slice 1 runs one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. Slice 2 adds a separate tests lane (`slice2/build`, `slice2/tests`) because it writes to Google Tasks. Slices 1 and 2: builders are subagents with worktree isolation, coordinated from the main session. From slice 3: parallel data, UI and tests lanes, and Liana opens a `claude` session in each worktree (decided Dec 10; lanes for slices 1 and 2 reduced Dec 11 to cut overhead). Each step's or slice's plan waits for Liana's explicit go-ahead to start; after it, files in the plan are written without per-file approval (decided Dec 11).
+**2. Lanes in worktrees.** Each lane has its own branch and worktree and a lane brief. Slice 1 runs one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. Slice 2 adds a separate tests lane (`slice2/build`, `slice2/tests`) because it writes to Google Tasks. Slice 1: the builder was a subagent with worktree isolation, coordinated from the main session. From wave 1: one builder lane per stream (slice 2 adds its tests lane), and Liana opens a `claude` session in each worktree and pastes its brief (decided Dec 10; lanes reduced Dec 11 to cut overhead; waves Dec 13). A lane never edits a shared seam (`src/services/today.ts`, `src/services/refreshers.ts`, `package.json`, `globals.css`, `layout.tsx`); it asks the main session. Each step's or slice's plan waits for Liana's explicit go-ahead to start; after it, files in the plan are written without per-file approval (decided Dec 11).
 
 | Lane | Owns | Never touches |
 |---|---|---|

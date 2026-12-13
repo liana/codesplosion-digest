@@ -8,7 +8,8 @@ export const MoodUpsert = z.object({ date: DateKey, slot: MoodSlot, value: MoodV
 // Google Tasks write 1 of 2: mark one task complete.
 export const TaskComplete = z.object({ taskId: z.string().min(1) });
 
-// Google Tasks write 2 of 2: move every unfinished task due on `date` to the next business day.
+// Google Tasks write 2 of 2: move every unfinished task due on or before `date` to the next business day,
+// so a day without a shutdown never strands its tasks (decided Dec 13).
 export const RollForward = z.object({ date: DateKey });
 
 export const ShutdownNow = z.object({ date: DateKey });

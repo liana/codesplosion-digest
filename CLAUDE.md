@@ -3,7 +3,7 @@
 Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over a day itinerary: meeting dossiers and shutdown in time order, beside an all-day column (top priority, Google Tasks, pulse for Anthropic, Claude Code context and GitHub). Three newsletter pages: AI, Healthcare and Home & Design.
 
 ## Status
-Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks, the tech stack and AI guidelines docs, and the schema, contracts and README (Dec 13). Slice 1 done Dec 13: shell, context banner, and the Today itinerary on invented data (PRD and build plan amended Dec 13). Next: slice 2, Google sign-in, Tasks and Shutdown. The current state and open loops are in `private/session_handoff.md`.
+Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks, the tech stack and AI guidelines docs, and the schema, contracts and README (Dec 13). Slice 1 done Dec 13: shell, context banner, and the Today itinerary on invented data (PRD and build plan amended Dec 13). Now: wave 1 (decided Dec 13), four streams in parallel: slice 2 (Google Tasks and Shutdown), 5 (Pulse), 4a (feed newsletters) and 3a (AI gateway, evals, Notion reads). Wave 2, after slice 2 merges: 3b (dossiers) and 4b (inbox newsletters). The current state and open loops are in `private/session_handoff.md`.
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
@@ -43,7 +43,7 @@ Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks,
 **Approval in build sessions:** present the step's or slice's plan and write nothing until the user explicitly confirms the start. After that one confirmation, every file in that plan is written without asking per file. Stop and ask only for a change outside the approved plan, anything outward-facing (push, external service), or a failed gate.
 
 1. **Slice start** (Plan Mode, main session): run `/slice-start`. Contracts first: Zod types in `src/contracts` and Prisma models, committed on `main`.
-2. **Lanes** in git worktrees, one branch each, each with a lane brief. Slice 1: one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. Slice 2: a builder lane plus a separate tests lane (`slice2/build`, `slice2/tests`), because it writes to Google Tasks. Slices 1 and 2: the main session launches builders as subagents with worktree isolation. From slice 3: parallel data, UI and tests lanes, and the user opens a `claude` session in each worktree.
+2. **Lanes** in git worktrees, one branch each, each with a lane brief. Slice 1: one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. From wave 1: one builder lane per stream, plus a tests lane for slice 2 (`slice2/tests`) because it writes to Google Tasks. The main session first commits contracts, config and seams (stubs with final signatures) on `main`; then the user opens a `claude` session in each worktree. Lanes never edit `src/services/today.ts`, `src/services/refreshers.ts`, `package.json`, `globals.css` or `layout.tsx`. Streams merge in finishing order, slice 2 first when ready; open streams rebase.
 
 | Lane | Owns | Never touches |
 |---|---|---|
