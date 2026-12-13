@@ -1,6 +1,6 @@
 // GitHub commits, through the fine-grained read-only token. Pulse and Shutdown both read them.
 // Endpoint: GET /user/repos (sorted by last push) to find repos pushed to since the day began, then
-// GET /repos/{owner}/{repo}/commits?author=<user>&since&until for each. Both work on private repos with a fine-grained
+// GET /user for the token owner's login, then GET /repos/{owner}/{repo}/commits?author=<login>&since&until for each. Both work on private repos with a fine-grained
 // token that has Metadata and Contents read; the search and events endpoints don't list private commits reliably.
 // Commits on a repo's default branch only.
 import { z } from "zod";
@@ -12,6 +12,7 @@ import type { Commit } from "../lib/view-types.ts";
 
 type Fetcher = typeof politeFetch;
 
+const Login = z.object({ login: z.string().min(1) });
 const Repos = z.array(z.object({ full_name: z.string(), pushed_at: z.string().nullable() }));
 const Commits = z.array(
   z.object({
@@ -76,9 +77,13 @@ export async function getCommits(date: string, fetcher: Fetcher = politeFetch): 
     (r) => r.pushed_at !== null && new Date(r.pushed_at) >= since,
   );
 
+  if (repos.length === 0) return [];
+  // The author filter is the token owner's own login, asked of GitHub, so no username lives in config.
+  const { login } = Login.parse(await get(`${GITHUB.api}/user`, token, fetcher));
+
   const settled = await mapLimit(repos, REPO_CONCURRENCY, async (repo) => {
     const repoPath = repo.full_name.split("/").map(encodeURIComponent).join("/");
-    const q = new URLSearchParams({ author: GITHUB.user, since: iso(since), until: iso(until), per_page: "100" });
+    const q = new URLSearchParams({ author: login, since: iso(since), until: iso(until), per_page: "100" });
     const rows = Commits.parse(await get(`${GITHUB.api}/repos/${repoPath}/commits?${q}`, token, fetcher));
     return rows.flatMap((c): (Commit & { full: string })[] => {
       const at = c.commit.author?.date ?? c.commit.committer?.date;

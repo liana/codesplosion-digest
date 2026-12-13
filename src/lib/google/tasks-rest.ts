@@ -118,7 +118,7 @@ export function createTasksClient(deps: Deps): TasksClient {
     listId ??= (async () => {
       const title = TASK_LISTS.test.title;
       const lists = await call<Page<{ id: string; title: string }>>("GET", "/users/@me/lists", { query: { maxResults: "100" } });
-      const found = lists.items?.find((l) => l.title === title);
+      const found = lists.items?.find((l) => l.title.trim() === title); // a stray space typed in Google Tasks still matches
       if (!found) throw new GoogleError(`The "${title}" task list doesn't exist. Create it in Google Tasks first.`);
       return found.id;
     })().catch((err) => {

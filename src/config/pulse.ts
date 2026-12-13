@@ -20,6 +20,5 @@ export const ANTHROPIC_ADMIN = {
 export const GITHUB = {
   secretKey: "GITHUB_TOKEN",
   api: "https://api.github.com",
-  user: "liana",
   apiVersion: "2022-11-28", // X-GitHub-Api-Version header
 } as const;

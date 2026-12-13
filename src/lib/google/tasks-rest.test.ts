@@ -102,6 +102,12 @@ test("test mode finds the test list by title and uses only it; a missing test li
   assert.equal(missing.calls.every((c) => c.method === "GET"), true);
 });
 
+test("the test list matches even when its title has stray spaces typed in Google Tasks", async () => {
+  const spaced = setup((c) => Response.json(c.url.pathname.endsWith("/lists") ? { items: [{ id: "L0", title: "My Tasks" }, { id: "L1", title: " Codesplosion Digest test " }] } : {}), "test");
+  await spaced.client.complete("t1");
+  assert.equal(spaced.calls.at(-1)!.url.pathname, "/tasks/v1/lists/L1/tasks/t1");
+});
+
 test("a stale access token is dropped and the call retried once; a second 401 needs sign-in", async () => {
   let first = true;
   const retry = setup(() => (first ? ((first = false), new Response("", { status: 401 })) : Response.json({})));

@@ -23,6 +23,7 @@ test("commits are the user's, from repos pushed today, newest first, first line 
   const fetcher = (async (url: string, init: RequestInit = {}) => {
     const u = new URL(url);
     calls.push({ url: u, init });
+    if (u.pathname === "/user") return json({ login: "liana" });
     if (u.pathname === "/user/repos") return json([
       { full_name: "me/alpha", pushed_at: at(9) },
       { full_name: "me/stale", pushed_at: new Date(2026, 11, 10).toISOString() },
@@ -68,7 +69,8 @@ test("one failing repo drops only its own commits; every repo failing throws", a
   try {
     const mk = (failing: string[]) => (async (url: string) => {
       const u = new URL(url);
-      if (u.pathname === "/user/repos") return json([repoRow("me/ok"), repoRow("me/bad")]);
+      if (u.pathname === "/user") return json({ login: "liana" });
+    if (u.pathname === "/user/repos") return json([repoRow("me/ok"), repoRow("me/bad")]);
       if (failing.some((f) => u.pathname.includes(f))) return json({}, 500);
       return json([commit("aaaaaaa1111", "Fine", at(10))]);
     }) as typeof fetch;
@@ -87,7 +89,8 @@ test("at most five repos are read at once", async () => {
   try {
     const fetcher = (async (url: string) => {
       const u = new URL(url);
-      if (u.pathname === "/user/repos") return json(Array.from({ length: 12 }, (_, i) => repoRow(`me/r${i}`)));
+      if (u.pathname === "/user") return json({ login: "liana" });
+    if (u.pathname === "/user/repos") return json(Array.from({ length: 12 }, (_, i) => repoRow(`me/r${i}`)));
       inFlight++;
       peak = Math.max(peak, inFlight);
       await new Promise((r) => setTimeout(r, 5));
@@ -106,7 +109,8 @@ test("a commit returned by two repos shows once", async () => {
   try {
     const fetcher = (async (url: string) => {
       const u = new URL(url);
-      if (u.pathname === "/user/repos") return json([repoRow("me/one"), repoRow("me/fork")]);
+      if (u.pathname === "/user") return json({ login: "liana" });
+    if (u.pathname === "/user/repos") return json([repoRow("me/one"), repoRow("me/fork")]);
       return json([commit("abcdef1234567", "Same", at(10))]);
     }) as typeof fetch;
     assert.equal((await getCommits("2026-12-16", fetcher)).length, 1);
@@ -121,7 +125,8 @@ test("each segment of full_name is encoded in the path", async () => {
   try {
     const fetcher = (async (url: string) => {
       const u = new URL(url);
-      if (u.pathname === "/user/repos") return json([repoRow("me/we ird?x#y")]);
+      if (u.pathname === "/user") return json({ login: "liana" });
+    if (u.pathname === "/user/repos") return json([repoRow("me/we ird?x#y")]);
       paths.push(u.pathname + u.search.slice(0, 0));
       return json([]);
     }) as typeof fetch;
@@ -137,6 +142,7 @@ test("html_url is used only when it is https on github.com; otherwise the link i
   try {
     const run = async (html_url: string) => {
       const fetcher = (async (url: string) => {
+        if (new URL(url).pathname === "/user") return json({ login: "liana" });
         if (new URL(url).pathname === "/user/repos") return json([repoRow("me/alpha")]);
         return json([{ ...commit("abcdef1234567", "x", at(10)), html_url }]);
       }) as typeof fetch;
