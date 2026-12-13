@@ -16,16 +16,17 @@ Top nav: **Today | AI | Healthcare | Home & Design**.
 - **Left:** weather, quote of the day, horoscope.
 - **Right:** today's mood check-in (morning and evening), the mood-over-time graph, and back-fill or edit for any past day.
 
-### Today: accordion work stack (one column, in the order of the day)
-Each section shows a compact status line when collapsed.
+### Today: a day itinerary in two columns (decided Dec 13, replacing the accordion stack)
+The design was worked through in mockups and locked Dec 13; the lane briefs carry the final mockup.
 
-| Section | Default state | Contents |
+- **Context banner:** collapses to a one-line strip. It is open until the morning check-in is recorded, then collapsed, and it reopens at 4:30 PM for the evening check-in.
+- **Main rail:** the things with a clock time, in order. Each meeting's dossier sits at its start time and Shutdown at 4:30 PM, with a "now" line that moves once a minute.
+- **All-day column:** Top priority (last night's choice, editable), Today's Google Tasks with completion checkboxes, and Pulse as one compact card (Anthropic usage and cost, Claude Code context use, recent GitHub activity). On narrow screens it stacks above the rail.
+
+| Item | State | Contents |
 |---|---|---|
-| Top priority | Expanded | Last night's drafted priority, editable |
-| Pre-Meeting Dossiers | Expanded until the day's last meeting ends | Per meeting: the brief, attendees, past email threads with them, the company's website and news, open items from earlier notes |
-| Today's Google Tasks | Expanded during work hours | Today's tasks with completion checkboxes |
-| Pulse | Collapsed to one summary bar | Anthropic usage and cost, Claude Code context use, recent GitHub activity |
-| Shutdown | Collapsed; auto-expands at 4:30 PM; "Shut down now" any time | What shipped, one-click roll-forward, tomorrow's priority |
+| Dossier | Every dossier is open on load or refresh. Each one collapses to a one-line summary when its meeting ends, and any of them can be opened or collapsed by hand | Title, company, stage, a "Notes in Notion" link to the company page, attendees, the brief as a plain summary, email threads (each opens in Gmail), the company's website description and news (each opens at its publisher) |
+| Shutdown | One line until 4:30 PM, then open; "Shut down now" any time | What shipped, one-click roll-forward, tomorrow's priority |
 
 **Dossier facts** (all collected by code):
 - Attendees from the calendar event.
@@ -34,14 +35,14 @@ Each section shows a compact status line when collapsed.
 - Company website: the homepage's own description.
 - Recent news: one news search feed on the company name (Google News search feeds, decided Dec 13). A company with no news shows none.
 - Stage: **Prospect** or **Contract**, from the company page's parent in Notion.
-- Open items: unchecked checkboxes on the company's subject pages, grouped by subject page title, each linking to its page (decided Dec 10).
+- Notes: the company's subject pages feed the brief only. Open items are no longer listed, because Liana's follow-ups already live in Google Tasks (decided Dec 13).
 
-**Dossier brief:** a short "what you need to know" summary of 2 to 4 statements drawn only from that meeting's collected facts. See AI below.
+**Dossier brief:** a short "what you need to know" summary of 2 to 4 statements drawn only from that meeting's collected facts, shown as one plain paragraph. Every statement still passes the quote check, but quotes and source links are not displayed (decided Dec 13). See AI below.
 
 **Shutdown:**
-- What shipped: today's completed Google Tasks and today's GitHub commits, plus a line Liana can add.
+- What shipped: today's completed Google Tasks and today's GitHub commits, plus a line Liana can add (280 characters).
 - Roll-forward: one click moves every unfinished task's due date to the next business day.
-- Tomorrow's priority: drafted by AI, editable, shown at the top of the next morning's stack.
+- Tomorrow's priority: drafted by AI, editable in place, and saved only in the app's database for the next business day. It shows at the top of the next morning's all-day column.
 
 ### Newsletter pages
 - **AI:** AI outside healthcare.
@@ -74,10 +75,10 @@ Each section shows a compact status line when collapsed.
 
 | Source | Access | Feeds |
 |---|---|---|
-| Google Calendar | OAuth, `calendar.readonly` | Dossiers, accordion timing |
+| Google Calendar | OAuth, `calendar.readonly` | Dossiers, itinerary timing |
 | Gmail | OAuth, `gmail.readonly`, personal account, four labels only | Inbox newsletters, dossier threads (0.Codesplosion and its sub-labels) |
 | Google Tasks | OAuth, `tasks` (two writes: completing a task and moving due dates) | Tasks, roll-forward, shipped log |
-| Notion | "Codesplosion" connection, read-only, shared only with the Codesplosion page | Companies, stage, subject pages, open items |
+| Notion | "Codesplosion" connection, read-only, shared only with the Codesplosion page | Companies, stage, subject pages for the brief |
 | Public feeds and pages | Small fetch helper: one request per source per refresh, timeout, caching headers, clear user agent, LinkedIn blocked | Newsletter pages, company descriptions, news |
 | Astrostyle | Feed, Virgo daily text, opening sentences verbatim, credited, Read more link, no fallback | Horoscope |
 | Open-Meteo | Browser geolocation, fallback city in config | Weather |
@@ -98,7 +99,7 @@ Codesplosion
     └── {Company}            ← moved here at contracting; stage = Contract
 ```
 - Companies are the pages directly under Prospects or Contracts. Everything else under Codesplosion is ignored.
-- Subject pages are the pages under a company. Open items are unchecked checkboxes anywhere on them; Liana writes action items as checkboxes.
+- Subject pages are the pages under a company. Their text feeds the dossier brief.
 - The connection "Codesplosion" was created Dec 10 in workspace "Liana Leahy's Notion" and verified to see only the Codesplosion page. The test Meeting Notes database was deleted.
 
 ## AI
@@ -132,7 +133,7 @@ Models change often, so nothing in the app names a model except one tier map.
 
 ## Configuration (data over code, in `src/config`)
 - Work hours: 8:30 AM to 4:30 PM, Monday to Friday. Business days skip weekends only.
-- Accordion rules: shutdown time, work hours, dossier collapse after the last meeting.
+- Today rules: shutdown time, work hours, the banner collapse rule, the clock tick.
 - News sources: name, lane (AI, Healthcare, Home & Design), access type (feed or inbox label), URL.
 - AI tasks: each task's tier; the tier map (model IDs and prices); the weekly budget.
 - Fallback weather city.
@@ -158,7 +159,7 @@ Models change often, so nothing in the app names a model except one tier map.
 3. **Tech stack and AI guidelines docs.** Next.js App Router, Prisma with SQLite (libsql), Zod, the Sproutworks CSS tokens. Google and Notion over plain REST with a small auth library; each dependency evaluated before install.
 4. **Schema, contracts (Zod), AI output schemas, README (done Dec 13):** `prisma/schema.prisma`, `src/contracts/`, `README.md`.
 5. **Slices**, each approved up front and built end to end:
-   1. **Shell and context banner:** nav, the accordion shell on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
+   1. **Shell and context banner:** nav, the itinerary on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
    2. **Google sign-in, Tasks and Shutdown:** the smallest end-to-end test of Google sign-in, including both writes. The priority field starts empty to type until the gateway lands in slice 3.
    3. **Dossiers:** Calendar, Gmail threads and Notion facts first, then the AI gateway, budget, brief and its eval set. The shutdown priority draft switches on here.
    4. **Newsletters:** the AI, Healthcare and Home & Design pages.
@@ -206,8 +207,8 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 - Multiple users and hosting.
 
 ## Verification
-- **Unit tests:** mood back-fill and edit, roll-forward across a weekend, accordion default states by time of day, company matching (name match and override file), open items from subject pages, the quote check, the priority ID check, budget refusal, the secret check.
-- **`npm run smoke`, invented data:** both check-ins, editing a past day, the graph, a fixture meeting producing a dossier with an open item and a brief whose statements all pass the quote check, roll-forward moving Friday's task to Monday, early shutdown. Repeatable and safe to keep in the repo.
+- **Unit tests:** mood back-fill and edit, roll-forward across a weekend, itinerary states by time of day (banner collapse, dossiers collapsing when their meetings end, shutdown opening), company matching (name match and override file), the quote check, the priority ID check, budget refusal, the secret check.
+- **`npm run smoke`, invented data:** both check-ins, editing a past day, the mood heatmap, a fixture meeting producing a dossier with a brief whose statements all pass the quote check, roll-forward moving Friday's task to Monday, early shutdown. Repeatable and safe to keep in the repo.
 - **`npm run smoke:live`, Liana's real accounts, from slice 2:** uses `private/`, results never committed, part of each integration gate. Confirms the real Calendar, Gmail, Notion, Anthropic and GitHub return what the code expects. Roll-forward runs against a separate "Codesplosion Digest test" task list, so real tasks never move during testing.
 - **`npm run eval`** for both AI tasks.
 - **Context tracking:** token totals from fixture session logs, with message content never read.

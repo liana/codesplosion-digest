@@ -18,4 +18,9 @@ export const ShippedNote = z.object({ date: DateKey, note: z.string().trim().max
 // Saves what the user accepted or typed. A draft is never saved on its own.
 export const PriorityAccept = z.object({ forDate: DateKey, text: z.string().trim().min(1).max(200) });
 
+// The browser's coordinates for weather. Absent when location is unavailable; the route then uses the fallback city.
+export const WeatherQuery = z
+  .object({ lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) })
+  .optional();
+
 export const RefreshRequest = z.object({ scope: RefreshScope });

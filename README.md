@@ -8,7 +8,7 @@ A solo consultant handles sales, delivery and operations alone. Preparing for on
 
 ## What it does
 
-The Today page opens on a context banner with weather, a quote, a horoscope and morning and evening mood check-ins over a mood history. Below it, an accordion stack follows the day: the priority chosen the night before, a dossier for each meeting with another attendee, today's tasks with checkboxes, a Pulse bar for AI spend, coding-session size and code activity, and a Shutdown card that records what shipped, rolls unfinished tasks to the next business day in one click and sets tomorrow's priority. Three newsletter pages, AI, Healthcare and Home & Design, show items as their publishers wrote them, each linked to the original.
+The Today page opens on a context banner with weather, a quote, a horoscope and morning and evening mood check-ins over a mood history. Below it, the day runs as an itinerary. Meeting dossiers sit at their start times and collapse as each meeting ends, and a Shutdown card that records what shipped, rolls unfinished tasks to the next business day in one click and sets tomorrow's priority. An all-day column beside them holds the priority chosen the night before, today's tasks with checkboxes, and a Pulse card for AI spend, coding-session size and code activity. Three newsletter pages, AI, Healthcare and Home & Design, show items as their publishers wrote them, each linked to the original.
 
 A dossier is the one-screen preparation for a meeting. It shows the attendees, their last 5 email threads, the company's stage (prospect or contract), its website's own description, its recent news and the unchecked action items from its notes, grouped by subject page.
 
@@ -22,7 +22,7 @@ The app is one Next.js App Router project. Server components call services direc
 | Plain REST for Google and Notion, no SDKs | Each account takes a handful of read calls with a bearer token |
 | Calendar days stored as `"YYYY-MM-DD"` strings | The app runs in one time zone, and a string day never shifts across midnight UTC |
 | Derived values computed at read time | The daily mood score, KPI rates and weekly spend can never drift from their inputs |
-| Account facts read live and never stored | Tasks, threads, attendees and open items stay owned by their source accounts |
+| Account facts read live and never stored | Tasks, threads, attendees and notes stay owned by their source accounts |
 | Sproutworks CSS tokens instead of Tailwind | An approved deviation from the coding conventions |
 
 ## How it uses AI

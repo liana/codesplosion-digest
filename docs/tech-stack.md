@@ -29,7 +29,7 @@ Each helper replaces code that is easy to get wrong.
 |---|---|---|
 | `fast-xml-parser` | 5.12.1 | RSS and Atom feeds differ in structure, namespaces and date formats |
 | `node-html-parser` | 9.0.20 | Client email arrives mostly as HTML, and the quote check matches against its plain text. Three AI newsletters arrive only by email, and their items come out of HTML. It is small and has no dependencies |
-| `playwright` (dev only) | 1.66.0 | The integration gate takes screenshots at desktop and mobile width, and `npm run smoke` clicks through the accordion |
+| `playwright` (dev only) | 1.66.0 | The integration gate takes screenshots at desktop and mobile width, and `npm run smoke` clicks through the Today page |
 
 ## Deliberately not added
 
@@ -56,7 +56,7 @@ src/lib/ai/             the AI gateway; the only importer of @anthropic-ai/sdk
 src/lib/google/         OAuth refresh and the two-account token lookup
 src/lib/fetch.ts        timeout, user agent, never-fetch hosts
 src/contracts/          Zod types shared by routes, services and components (main session)
-src/config/             work hours, accordion rules, news sources, models, budget,
+src/config/             work hours, Today rules, news sources, models, budget,
                         read limits, Pulse thresholds (main session)
 prisma/                 schema and forward-only migrations (main session)
 scripts/                setup, access checks, import, pack:private, eval, smoke

@@ -2,7 +2,7 @@
 
 ## Module A: Executive Summary and Problem Statement
 
-Locked Dec 10, 2026.
+Locked Dec 10, 2026. Amended Dec 13: dossiers link to the company's notes and no longer list open items.
 
 ### Executive Summary
 
@@ -16,11 +16,11 @@ The end of the day has the same gap. Unfinished tasks stay on today's date until
 
 ### How the Product Solves It
 
-The Digest collects these facts with code and lays them out in the order the day runs: personal context, the top priority, meeting dossiers, the day's tasks, an account pulse, and shutdown. A dossier is the one-screen preparation for a single meeting. It shows the attendees, recent email threads with them, the company's stage, website and news, and open items from earlier notes. AI writes a short brief for each dossier and drafts tomorrow's priority, and code checks every statement against its source before it is shown. Everything else is plain code. The app never sends mail or edits notes, and its only writes mark tasks complete and move unfinished tasks to the next business day.
+The Digest collects these facts with code and lays them out in the order the day runs: personal context, the top priority, meeting dossiers, the day's tasks, an account pulse, and shutdown. A dossier is the one-screen preparation for a single meeting. It shows the attendees, recent email threads with them, the company's stage, website and news, and a link to the company's notes. AI writes a short brief for each dossier and drafts tomorrow's priority, and code checks every statement against its source before it is shown. Everything else is plain code. The app never sends mail or edits notes, and its only writes mark tasks complete and move unfinished tasks to the next business day.
 
 ## Module B: Business Opportunity and KPIs
 
-Locked Dec 10, 2026.
+Locked Dec 10, 2026. Amended Dec 13: the open-items KPI is removed, because follow-ups from notes duplicate Today's tasks.
 
 ### Business Opportunity
 
@@ -34,7 +34,6 @@ These measure whether the consultant's day runs the way Module C describes. The 
 |---|---|---|---|
 | Meetings with another attendee that have a dossier ready by the meeting start | None today | Every such meeting | App records |
 | Minutes spent preparing for one meeting | Consultant's estimate in week one | 5 minutes or less | Consultant's estimate after four weeks |
-| Open items from a company's notes that show in its dossier | None today | All of them | Smoke test against invented notes |
 | Workdays that end with shutdown completed | None today | 4 of 5 workdays | App records |
 | Mornings that open on a priority chosen the night before | None today | 4 of 5 workdays | App records |
 
@@ -47,12 +46,12 @@ These measure whether the Digest itself is working, so a broken source or a cost
 | Weekly AI spend | At or under $1.50 | App's call log |
 | Brief statements dropped for failing the quote check | 1 in 4 or fewer | App's call log and evals |
 | Drafted priorities that cite a real task or meeting | All of them | ID check |
-| Morning refresh time, from opening the app to a full stack | Under 60 seconds | App records |
+| Morning refresh time, from opening the app to a full Today page | Under 60 seconds | App records |
 | News sources that published within the last 30 days | Every source, with a stale source flagged on its page | Source check at refresh |
 
 ## Module C: User Persona and Goals
 
-Locked Dec 10, 2026.
+Locked Dec 10, 2026. Amended Dec 13: commitments are recalled by the brief, not listed as open items.
 
 ### The Consultant
 
@@ -69,16 +68,16 @@ Each goal answers one part of the problem stated in Module A.
 | Goal | Success looks like |
 |---|---|
 | Walk into every meeting prepared | Each meeting's dossier is ready after the morning refresh, and the consultant reads it in the minutes before the call |
-| Keep commitments from earlier conversations | Every open item in a company's notes shows in that company's dossier |
+| Keep commitments from earlier conversations | The dossier brief recalls what was said in the last email and notes |
 | End the day cleanly | Shutdown fits on one screen: what shipped is recorded, unfinished tasks move in one click, and tomorrow's priority is set |
-| Start each day on one priority | The morning stack opens on the priority chosen the night before |
-| See AI spend before it overruns | Weekly AI spend and the largest coding sessions show in the day's stack |
+| Start each day on one priority | The morning opens on the priority chosen the night before |
+| See AI spend before it overruns | Weekly AI spend and the largest coding sessions show on the Today page |
 | Stay current in each client's industry | AI, healthcare and home design news each read on their own page, and each item links to its original |
-| Keep the personal routine beside the work | The check-ins and the mood history sit above the work stack |
+| Keep the personal routine beside the work | The check-ins and the mood history sit above the day's work |
 
 ## Module D: Requirements and Out of Scope
 
-Locked Dec 10, 2026.
+Locked Dec 10, 2026. Amended Dec 13: the Today page is a day itinerary (meetings and shutdown in time order, with an all-day column for the priority, tasks and Pulse) in place of an accordion stack; the open-items row is removed; the brief is a plain summary whose statements still pass the quote check.
 
 Requirements are grouped by the screen or section they belong to. Each row says what the consultant can do or see and why, and the Stage column gives the build slice that delivers it.
 
@@ -106,7 +105,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 
 | Requirement | Rationale | Stage |
 |---|---|---|
-| The user shall see the priority chosen the night before at the top of the stack, and edit it | The day starts on one decision | 2 |
+| The user shall see the priority chosen the night before at the top of the all-day column, and edit it | The day starts on one decision | 2 |
 
 ### Pre-meeting dossiers
 
@@ -114,19 +113,18 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 |---|---|---|
 | The user shall see a dossier for each of today's meetings with at least one other attendee, and calendar entries with no other attendee stay out of the section | A meeting is a conversation with someone, and every one gets prepared | 3 |
 | The user shall see each meeting's attendees and their last 5 email threads by subject, date and opening line, each linked | Recent history with each person is on one screen | 3 |
-| The user shall see the attendees' company, whether it is a prospect or a contract, its website's own description and its recent news | The consultant knows where the relationship stands | 3 |
-| The user shall see the open items from the company's notes, grouped by subject, each linked to its page | Commitments from earlier conversations stay in view | 3 |
-| The user shall see a brief of 2 to 4 statements, each quoting and linking its source | A quick read before the call, traceable to the source | 3 |
+| The user shall see the attendees' company, whether it is a prospect or a contract, its website's own description, its recent news and a link to its notes page | The consultant knows where the relationship stands and can open the notes in one click | 3 |
+| The user shall see a brief of 2 to 4 statements that summarizes the meeting's facts | A quick read before the call; the email and notes are one click away | 3 |
 | The user shall never see a brief statement whose quote is missing from its source | The brief stays faithful to the consultant's own records | 3 |
 | The user shall see "Couldn't write the brief" when a brief fails, with every fact still shown | A failure costs only the summary | 3 |
-| The user shall see the section collapse after the day's last meeting ends | The stack follows the day | 3 |
+| The user shall see every dossier open on refresh, see each one collapse when its meeting ends, and open or collapse any dossier by hand | The page follows the day | 3 |
 
 ### Today's tasks
 
 | Requirement | Rationale | Stage |
 |---|---|---|
 | The user shall see today's tasks and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
-| The user shall see the section expanded during work hours | The stack follows the day | 2 |
+| The user shall see today's tasks in the all-day column beside the meetings | Tasks last all day, so they stay in view | 2 |
 
 ### Pulse
 
@@ -135,7 +133,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 | The user shall see AI usage and cost this week, by tier, against the weekly cap | Overruns show up before they happen | 5 |
 | The user shall see this week's coding sessions past 150K and 200K tokens, the largest session, and tokens by project and day | Session size shows up next to spend | 5 |
 | The user shall see recent code activity | Delivery is visible at a glance | 5 |
-| The user shall see the section collapsed to one summary bar by default | Pulse is checked, not read | 5 |
+| The user shall see Pulse as one compact card in the all-day column | Pulse is checked, not read | 5 |
 
 ### Shutdown
 
@@ -144,7 +142,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 | The user shall see what shipped today, from completed tasks and code commits, and add a line of their own | The day leaves a record | 2 |
 | The user shall move every unfinished task to the next business day in one click | Roll-forward replaces moving tasks one at a time | 2 |
 | The user shall type tomorrow's priority, or edit and accept a drafted one that cites a real task or meeting | Tomorrow starts decided, on real work | 2, draft 3 |
-| The user shall see the section expand at 4:30 PM and shut down early at any time | The day ends on schedule or sooner | 2 |
+| The user shall see shutdown open at 4:30 PM and shut down early at any time | The day ends on schedule or sooner | 2 |
 
 ### Newsletter pages
 

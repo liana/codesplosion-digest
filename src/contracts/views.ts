@@ -49,6 +49,7 @@ export const Banner = z.object({
   horoscope: Horoscope.nullable(),
   today: MoodDay,
   history: z.array(MoodDay), // oldest first, recorded days only
+  defaultExpanded: z.boolean(), // open until the morning check-in, then collapsed; reopens at shutdown time
   status: SectionStatus,
 });
 
@@ -91,19 +92,8 @@ export const Company = z.object({
   news: z.array(CompanyNewsItem),
 });
 
-export const OpenItemGroup = z.object({
-  subjectPageId: z.string(),
-  subjectTitle: z.string(),
-  url: z.url(),
-  items: z.array(z.string()).min(1), // unchecked checkbox text
-});
-
-export const BriefStatementView = z.object({
-  text: z.string(),
-  quote: z.string(),
-  sourceLabel: z.string(), // email subject or subject page title
-  sourceUrl: z.url(),
-});
+// Shown as one plain paragraph. Every statement passed the quote check; quotes are not displayed (decided Dec 13).
+export const BriefStatementView = z.object({ text: z.string() });
 
 export const BriefView = z.discriminatedUnion("state", [
   z.object({ state: z.literal("pending") }),
@@ -122,7 +112,6 @@ export const Dossier = z.object({
   threads: z.array(EmailThread).max(5),
   threadWindowDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(), // null: none found
   company: Company.nullable(), // null: personal domain or no match
-  openItems: z.array(OpenItemGroup),
   brief: BriefView,
 });
 export type Dossier = z.infer<typeof Dossier>;
@@ -180,8 +169,8 @@ export const PulseView = z.object({
 
 // ── Today page ─────────────────────────────────────────────
 
-const section = <T extends z.ZodType>(data: T) =>
-  z.object({ data, status: SectionStatus, defaultExpanded: z.boolean() });
+// Dossier open/past states and the shutdown opening derive from times on the client clock, so no flags here.
+const section = <T extends z.ZodType>(data: T) => z.object({ data, status: SectionStatus });
 
 export const TodayView = z.object({
   date: DateKey,

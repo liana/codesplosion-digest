@@ -2,7 +2,7 @@
 // Calendar days are stored as local "YYYY-MM-DD" strings: the app runs in one time zone, and a
 // string day never shifts across midnight UTC. Instants (start, finish, accepted) are DateTime.
 // Derived values (the daily mood score, KPI rates, weekly spend) are computed at read time, never stored.
-// Facts read live from accounts (tasks, attendees, threads, open items, company news) are not stored.
+// Facts read live from accounts (tasks, attendees, threads, notes, company news) are not stored.
 
 generator client {
   provider = "prisma-client"
