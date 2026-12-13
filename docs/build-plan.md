@@ -32,7 +32,7 @@ Each section shows a compact status line when collapsed.
 - Past email threads: a Gmail search on each attendee's address, the last 5 threads by subject, date, opening line and link. The search covers the last 30 days by default; with nothing found, it widens to 90 days, then 365, and stops at the first window with threads (decided Dec 11).
 - Company: matched from the attendees' email domain to a company page title in Notion; exceptions live in `private/company-domains.json` (`"domain": "Company page title"`), edited by hand or through Claude Code, with no UI. Personal domains (gmail.com and similar) match no company.
 - Company website: the homepage's own description.
-- Recent news: a news search feed on the company name first, then newsletter issues under the Newsletters labels that name the company (decided Dec 13).
+- Recent news: one news search feed on the company name (Google News search feeds, decided Dec 13). A company with no news shows none.
 - Stage: **Prospect** or **Contract**, from the company page's parent in Notion.
 - Open items: unchecked checkboxes on the company's subject pages, grouped by subject page title, each linking to its page (decided Dec 10).
 

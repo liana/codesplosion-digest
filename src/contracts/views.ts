@@ -75,10 +75,8 @@ export const EmailThread = z.object({
   url: z.url(),
 });
 
-// Company news: the news search feed first, then newsletter issues under the Newsletters labels
-// that name the company (decided Dec 13).
+// Company news: one news search feed on the company name (decided Dec 13).
 export const CompanyNewsItem = z.object({
-  access: NewsAccess,
   title: z.string(),
   source: z.string(),
   url: z.url(),
