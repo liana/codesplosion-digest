@@ -8,7 +8,7 @@ export const secretsFile = () => process.env.DIGEST_SECRETS_FILE ?? path.join(pr
 
 export function getSecret(key: string): string | undefined {
   const file = secretsFile();
-  if (!existsSync(file)) return undefined;
-  const value = parseEnv(readFileSync(file, "utf8")).get(key);
+  if (!existsSync(/* turbopackIgnore: true */ file)) return undefined;
+  const value = parseEnv(readFileSync(/* turbopackIgnore: true */ file, "utf8")).get(key);
   return value ? value : undefined;
 }

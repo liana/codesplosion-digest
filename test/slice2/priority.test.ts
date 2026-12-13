@@ -48,7 +48,7 @@ test("a morning with no accepted priority shows an empty one for that day", asyn
   }
 });
 
-test("accepting again for the same day replaces the text", async () => {
+test("accepting again for the same day replaces the text and keeps the first acceptedAt", async () => {
   const t = await tempDb();
   try {
     await acceptPriority(t.db, MON, "First idea", at(FRI, 16, 40));
@@ -57,7 +57,9 @@ test("accepting again for the same day replaces the text", async () => {
     assert.equal(await t.db.priority.count({ where: { forDate: MON } }), 1);
     const row = await t.db.priority.findUnique({ where: { forDate: MON } });
     assert.equal(row?.text, "Better idea");
-    assert.equal(row?.acceptedAt?.getTime(), later.getTime());
+    // The KPI counts when the priority was first chosen, so an edit keeps the first acceptedAt.
+    assert.equal(row?.acceptedAt?.getTime(), at(FRI, 16, 40).getTime());
+    assert.ok(later > (row?.acceptedAt ?? later));
   } finally {
     await t.cleanup();
   }

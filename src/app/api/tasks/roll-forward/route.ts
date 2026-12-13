@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { RollForward } from "../../../../contracts/requests.ts";
 import { parseBody } from "../../../../lib/api.ts";
 import { db } from "../../../../lib/db.ts";
@@ -13,7 +12,7 @@ export async function POST(req: Request) {
   const body = await parseBody(req, RollForward);
   if ("error" in body) return body.error;
   try {
-    return NextResponse.json(await rollForward(db, getTasksClient(), body.data.date, new Date()));
+    return Response.json(await rollForward(db, getTasksClient(), body.data.date, new Date()));
   } catch (err) {
     const answer = googleErrorResponse(err);
     if (answer) return answer;

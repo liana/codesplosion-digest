@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { TaskComplete } from "../../../../contracts/requests.ts";
 import { parseBody } from "../../../../lib/api.ts";
 import { googleErrorResponse } from "../../../../lib/google/errors.ts";
@@ -13,7 +12,7 @@ export async function POST(req: Request) {
   if ("error" in body) return body.error;
   try {
     await completeTask(getTasksClient(), body.data.taskId);
-    return NextResponse.json({ ok: true });
+    return Response.json({ ok: true });
   } catch (err) {
     const answer = googleErrorResponse(err);
     if (answer) return answer;

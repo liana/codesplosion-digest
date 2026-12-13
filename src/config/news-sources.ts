@@ -33,4 +33,6 @@ export const NEWS = {
   staleDays: 30, // a source with nothing published in 30 days is flagged on its page
   itemsPerPage: 60, // newest first; older stored items are not shown
   keepDays: 60, // stored items older than this are deleted at refresh
+  maxPerSource: 30, // newest items stored per source per refresh; busy feeds (a podcast, AEC Business) carry hundreds
+  maxFeedBytes: 5_000_000, // a larger response fails that source
 } as const;
