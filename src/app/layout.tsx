@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { Atkinson_Hyperlegible_Next, Bricolage_Grotesque, Martian_Mono } from "next/font/google";
 import "./globals.css";
+// One style file per wave stream, after the shared tokens.
+import "./styles/tasks.css";
+import "./styles/pulse.css";
+import "./styles/news.css";
 
 export const metadata: Metadata = { title: "Codesplosion Digest" };
 
