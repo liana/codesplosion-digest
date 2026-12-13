@@ -10,7 +10,7 @@ export const PULSE = {
 export const ANTHROPIC_ADMIN = {
   secretKey: "ANTHROPIC_ADMIN_KEY",
   base: "https://api.anthropic.com/v1/organizations",
-  costPath: "/analytics/cost", // US dollars, up to its data_refreshed_at; the only same-day cost source
+  costPath: "/analytics/cost", // amounts are decimal strings in cents ("41280.000000" is $412.80), up to its data_refreshed_at; the only same-day cost source
   usagePath: "/usage_report/messages", // tokens; with bucket_width 1h it lags about 30 minutes
   analyticsBeta: "analytics-usage-cost-2026-08-24", // anthropic-beta header for /analytics/*
   version: "2023-06-01", // anthropic-version header
