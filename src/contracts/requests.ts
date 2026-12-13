@@ -18,9 +18,14 @@ export const ShippedNote = z.object({ date: DateKey, note: z.string().trim().max
 // Saves what the user accepted or typed. A draft is never saved on its own.
 export const PriorityAccept = z.object({ forDate: DateKey, text: z.string().trim().min(1).max(200) });
 
-// The browser's coordinates for weather. Absent when location is unavailable; the route then uses the fallback city.
+// The browser's coordinates for weather. Both or neither: absent means location is unavailable,
+// and the refresh uses the fallback city. Numbers only, so a missing value is rejected, never read as 0.
+export const Coordinates = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
+
+// Deprecated: GET /api/weather is being replaced by POST /api/refresh with coords. Delete once that route is gone.
 export const WeatherQuery = z
   .object({ lat: z.coerce.number().min(-90).max(90), lon: z.coerce.number().min(-180).max(180) })
   .optional();
 
-export const RefreshRequest = z.object({ scope: RefreshScope });
+// Every refresh is a POST (state-changing: it writes a RefreshRun and fetches sources).
+export const RefreshRequest = z.object({ scope: RefreshScope, coords: Coordinates.optional() });

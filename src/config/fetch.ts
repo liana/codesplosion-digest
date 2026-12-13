@@ -1,6 +1,8 @@
 // Limits for every outbound request, applied by src/lib/fetch.ts, the only way the app fetches.
 export const FETCH = {
-  timeoutMs: 10_000,
+  timeoutMs: 10_000, // per request
+  deadlineMs: 20_000, // whole fetch, including redirects
+  maxRedirects: 5,
   userAgent: "CodesplosionDigest/0.1 (personal daily digest; one request per source per refresh)",
 } as const;
 

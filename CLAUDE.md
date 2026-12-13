@@ -16,8 +16,11 @@ Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks,
 - `private/`: secrets (`secrets.env`), personal data and the handoff. Gitignored, copied between machines by hand.
 
 ## Commands
-- `npm run verify`: secret check on every tracked file, then tests. Typecheck and lint join it when the app is scaffolded in slice 1. Run it before every commit and merge.
-- `npm test` · `npm run check:secrets`
+- `npm run verify`: secret check on every tracked file, lint, typecheck, then tests. Run it before every commit and merge.
+- `npm run dev` (127.0.0.1:3000) · `npm run build` · `npm test` · `npm run lint` · `npm run typecheck` · `npm run check:secrets`
+- `npm run smoke`: Playwright against a throwaway database and fixture sources, no outside network. Needs `npx playwright install chromium` once.
+- `npm run import:mood`: one-time import of `private/mood-export.json`; safe to re-run.
+- `npm run pack:private`: bundles `private/` into one archive outside the repo for moving between machines.
 - `npm run setup:secrets`: hidden-input prompt that saves keys to `private/secrets.env`. Run it in a separate terminal; it refuses piped input.
 - `npm run check:google`: read-only Google access check. Signs in both accounts on 127.0.0.1:3000 and saves their refresh tokens; `--sign-in` redoes both.
 - `npm run hooks`: run once per clone. Installs the pre-commit secret check and passes every hook through to any machine-wide hooks.

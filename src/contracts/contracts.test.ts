@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BriefOutput, PriorityOutput } from "./ai.ts";
-import { MoodUpsert, PriorityAccept, WeatherQuery } from "./requests.ts";
+import { MoodUpsert, PriorityAccept, RefreshRequest } from "./requests.ts";
 import { BriefView } from "./views.ts";
 
 const statement = (n: number) => ({
@@ -62,9 +62,11 @@ test("a ready brief shows text only, 1 to 4 statements", () => {
   assert.equal(BriefView.safeParse({ state: "ready", statements: [] }).success, false);
 });
 
-test("weather coordinates stay on the globe, and none means the fallback city", () => {
-  assert.ok(WeatherQuery.safeParse(undefined).success);
-  assert.ok(WeatherQuery.safeParse({ lat: "42.36", lon: "-71.06" }).success);
-  assert.equal(WeatherQuery.safeParse({ lat: 91, lon: 0 }).success, false);
-  assert.equal(WeatherQuery.safeParse({ lat: 0, lon: 181 }).success, false);
+test("refresh coordinates are both present and on the globe, or absent for the fallback city", () => {
+  assert.ok(RefreshRequest.safeParse({ scope: "CONTEXT" }).success);
+  assert.ok(RefreshRequest.safeParse({ scope: "CONTEXT", coords: { lat: 42.36, lon: -71.06 } }).success);
+  assert.equal(RefreshRequest.safeParse({ scope: "CONTEXT", coords: { lat: 42.36 } }).success, false);
+  assert.equal(RefreshRequest.safeParse({ scope: "CONTEXT", coords: { lat: "", lon: "" } }).success, false);
+  assert.equal(RefreshRequest.safeParse({ scope: "CONTEXT", coords: { lat: 91, lon: 0 } }).success, false);
+  assert.equal(RefreshRequest.safeParse({ scope: "CONTEXT", coords: { lat: 0, lon: 181 } }).success, false);
 });
