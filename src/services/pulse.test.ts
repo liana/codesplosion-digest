@@ -77,3 +77,15 @@ test("refresh records a PULSE run with its failures", async () => {
     await t.cleanup();
   }
 });
+
+test("a throwing build records a failure in the run, then rethrows", async () => {
+  const t = await tempDb();
+  try {
+    await assert.rejects(refreshPulseWith(t.db, NOW, { ...good, weekSpend: boom }), /down/);
+    const run = await t.db.refreshRun.findFirstOrThrow({ where: { scope: "PULSE" } });
+    assert.ok(run.finishedAt);
+    assert.deepEqual(run.failures, [{ source: "the database", message: "Spend didn't load from the database." }]);
+  } finally {
+    await t.cleanup();
+  }
+});

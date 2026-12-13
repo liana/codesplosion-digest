@@ -4,6 +4,7 @@
 import type { Db } from "../lib/db.ts";
 import type { PulseView, Section, SourceFailure } from "../lib/view-types.ts";
 import { AI_BUDGET } from "../config/models.ts";
+import { PULSE_SOURCES } from "../lib/pulse-sources.ts";
 import { dayKey } from "../lib/dates.ts";
 import { weekSpend } from "../lib/ai-spend.ts";
 import { fetchAnthropicToday } from "./anthropic-usage.ts";
@@ -17,6 +18,7 @@ export type PulseSources = {
   anthropicToday: typeof fetchAnthropicToday;
   sessions: typeof readSessionLogs;
   commits: typeof getCommits;
+  weekSpend?: typeof weekSpend;
 };
 const LIVE: PulseSources = { anthropicToday: fetchAnthropicToday, sessions: readSessionLogs, commits: getCommits };
 
@@ -25,10 +27,10 @@ const EMPTY_SESSIONS: PulseView["sessions"] = { over150k: 0, over200k: 0, larges
 export async function buildPulse(db: Db, now: Date, sources: PulseSources = LIVE): Promise<{ data: PulseView; failures: SourceFailure[] }> {
   const failures: SourceFailure[] = [];
   const [spend, anthropicToday, sessions, commits] = await Promise.all([
-    weekSpend(db, now),
-    sources.anthropicToday(now).catch(() => (failures.push(fail("the Anthropic Admin API", "Today's usage and cost")), null)),
-    sources.sessions(now).then((r) => r.summary).catch(() => (failures.push(fail("your Claude Code logs", "Session sizes")), EMPTY_SESSIONS)),
-    sources.commits(dayKey(now)).catch(() => (failures.push(fail("GitHub", "Today's commits")), [])),
+    (sources.weekSpend ?? weekSpend)(db, now),
+    sources.anthropicToday(now).catch(() => (failures.push(fail(PULSE_SOURCES.anthropic, "Today's usage and cost")), null)),
+    sources.sessions(now).then((r) => r.summary).catch(() => (failures.push(fail(PULSE_SOURCES.logs, "Session sizes")), EMPTY_SESSIONS)),
+    sources.commits(dayKey(now)).catch(() => (failures.push(fail(PULSE_SOURCES.github, "Today's commits")), [])),
   ]);
   return {
     data: {
@@ -67,6 +69,9 @@ export async function refreshPulseWith(db: Db, now: Date, sources?: PulseSources
     const built = await buildPulse(db, now, sources);
     failures = built.failures;
     result = section(built.data, failures, now);
+  } catch (err) {
+    failures = [{ source: "the database", message: "Spend didn't load from the database." }];
+    throw err;
   } finally {
     await db.refreshRun.update({ where: { id: run.id }, data: { finishedAt: new Date(), failures } });
   }

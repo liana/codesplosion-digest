@@ -60,3 +60,92 @@ test("no token or a failed answer throws", async () => {
     cleanup();
   }
 });
+
+const repoRow = (name: string) => ({ full_name: name, pushed_at: at(9) });
+
+test("one failing repo drops only its own commits; every repo failing throws", async () => {
+  const cleanup = withSecrets("GITHUB_TOKEN=t\n");
+  try {
+    const mk = (failing: string[]) => (async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname === "/user/repos") return json([repoRow("me/ok"), repoRow("me/bad")]);
+      if (failing.some((f) => u.pathname.includes(f))) return json({}, 500);
+      return json([commit("aaaaaaa1111", "Fine", at(10))]);
+    }) as typeof fetch;
+    const out = await getCommits("2026-12-16", mk(["/me/bad/"]));
+    assert.deepEqual(out.map((c) => c.repo), ["ok"]);
+    await assert.rejects(getCommits("2026-12-16", mk(["/me/"])), /any repo/);
+  } finally {
+    cleanup();
+  }
+});
+
+test("at most five repos are read at once", async () => {
+  const cleanup = withSecrets("GITHUB_TOKEN=t\n");
+  let inFlight = 0;
+  let peak = 0;
+  try {
+    const fetcher = (async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname === "/user/repos") return json(Array.from({ length: 12 }, (_, i) => repoRow(`me/r${i}`)));
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight--;
+      return json([]);
+    }) as typeof fetch;
+    await getCommits("2026-12-16", fetcher);
+    assert.equal(peak, 5);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a commit returned by two repos shows once", async () => {
+  const cleanup = withSecrets("GITHUB_TOKEN=t\n");
+  try {
+    const fetcher = (async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname === "/user/repos") return json([repoRow("me/one"), repoRow("me/fork")]);
+      return json([commit("abcdef1234567", "Same", at(10))]);
+    }) as typeof fetch;
+    assert.equal((await getCommits("2026-12-16", fetcher)).length, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test("each segment of full_name is encoded in the path", async () => {
+  const cleanup = withSecrets("GITHUB_TOKEN=t\n");
+  const paths: string[] = [];
+  try {
+    const fetcher = (async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname === "/user/repos") return json([repoRow("me/we ird?x#y")]);
+      paths.push(u.pathname + u.search.slice(0, 0));
+      return json([]);
+    }) as typeof fetch;
+    await getCommits("2026-12-16", fetcher);
+    assert.deepEqual(paths, ["/repos/me/we%20ird%3Fx%23y/commits"]);
+  } finally {
+    cleanup();
+  }
+});
+
+test("html_url is used only when it is https on github.com; otherwise the link is rebuilt", async () => {
+  const cleanup = withSecrets("GITHUB_TOKEN=t\n");
+  try {
+    const run = async (html_url: string) => {
+      const fetcher = (async (url: string) => {
+        if (new URL(url).pathname === "/user/repos") return json([repoRow("me/alpha")]);
+        return json([{ ...commit("abcdef1234567", "x", at(10)), html_url }]);
+      }) as typeof fetch;
+      return (await getCommits("2026-12-16", fetcher))[0].url;
+    };
+    assert.equal(await run("https://github.com/me/alpha/commit/abcdef1234567"), "https://github.com/me/alpha/commit/abcdef1234567");
+    const built = "https://github.com/me/alpha/commit/abcdef1234567";
+    for (const bad of ["javascript:alert(1)", "http://github.com/x", "https://evil.example/x", "https://github.com.evil.example/x", "not a url"]) assert.equal(await run(bad), built, bad);
+  } finally {
+    cleanup();
+  }
+});

@@ -2,6 +2,7 @@
 import { Fragment } from "react";
 import type { PulseView } from "../lib/view-types.ts";
 import type { SectionStatus } from "../contracts/views.ts";
+import { hiddenRows } from "../lib/pulse-sources.ts";
 import { shortDate } from "../lib/dates.ts";
 import { Status } from "./Status.tsx";
 
@@ -11,6 +12,7 @@ const DAYS_SHOWN = 6;
 
 export function PulseCard({ pulse }: { pulse: { data: PulseView | null; status: SectionStatus } }) {
   const p = pulse.data;
+  const { sessions: logsDown, commits: githubDown } = hiddenRows(pulse.status.failures);
   const pct = (usd: number) => (p ? Math.min(100, (usd / p.week.capUsd) * 100) : 0);
   return (
     <div className="card" id="pulse">
@@ -26,12 +28,11 @@ export function PulseCard({ pulse }: { pulse: { data: PulseView | null; status: 
               <Fragment key={b.tier}><dt>{b.tier === "FAST" ? "Fast tier" : "Balanced tier"}</dt><dd>${b.usd.toFixed(2)} · {b.calls} calls</dd></Fragment>
             ))}
             {p.anthropicToday && (<><dt>Anthropic today</dt><dd>${p.anthropicToday.costUsd.toFixed(2)} · {k(p.anthropicToday.tokens)} tokens</dd></>)}
-            <dt>Sessions past 150K</dt><dd>{p.sessions.over150k}</dd>
-            <dt>Sessions past 200K</dt><dd>{p.sessions.over200k}</dd>
-            {p.sessions.largest && (<><dt>Largest session</dt><dd>{p.sessions.largest.project} · {k(p.sessions.largest.tokens)}</dd></>)}
-            <dt>Commits today</dt><dd>{p.commits.length}</dd>
+            {!logsDown && (<><dt>Sessions past 150K</dt><dd>{p.sessions.over150k}</dd><dt>Sessions past 200K</dt><dd>{p.sessions.over200k}</dd></>)}
+            {!logsDown && p.sessions.largest && (<><dt>Largest session</dt><dd>{p.sessions.largest.project} · {k(p.sessions.largest.tokens)}</dd></>)}
+            {!githubDown && (<><dt>Commits today</dt><dd>{p.commits.length}</dd></>)}
           </dl>
-          {p.sessions.byProjectDay.length > 0 && (
+          {!logsDown && p.sessions.byProjectDay.length > 0 && (
             <>
               <p className="label pulse-sub">Tokens by project and day</p>
               <ul className="pulse-list" data-testid="pulse-days">
@@ -41,7 +42,7 @@ export function PulseCard({ pulse }: { pulse: { data: PulseView | null; status: 
               </ul>
             </>
           )}
-          {p.commits.length > 0 && (
+          {!githubDown && p.commits.length > 0 && (
             <>
               <p className="label pulse-sub">Commits today</p>
               <ul className="pulse-list" data-testid="pulse-commits">

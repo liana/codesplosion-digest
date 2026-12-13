@@ -10,6 +10,7 @@ import { PULSE } from "../config/pulse.ts";
 import { dayKey, mondayOf } from "../lib/dates.ts";
 
 export type UsageEntry = {
+  dedupeKey: string | null; // `${message.id}|${requestId}`; ids only, never content
   sessionId: string;
   project: string;
   day: string; // local "YYYY-MM-DD"
@@ -41,7 +42,7 @@ export function extractUsage(line: string, fallbackSessionId: string, project: s
   } catch {
     return "bad"; // the parser's message can quote the line, so it is never read
   }
-  const entry = parsed as { type?: unknown; timestamp?: unknown; sessionId?: unknown; message?: { usage?: Record<string, unknown> } } | null;
+  const entry = parsed as { type?: unknown; timestamp?: unknown; sessionId?: unknown; requestId?: unknown; message?: { id?: unknown; usage?: Record<string, unknown> } } | null;
   const usage = entry?.message?.usage;
   if (!entry || entry.type !== "assistant" || !usage || typeof usage !== "object") return null;
   const at = typeof entry.timestamp === "string" ? new Date(entry.timestamp) : null;
@@ -49,7 +50,10 @@ export function extractUsage(line: string, fallbackSessionId: string, project: s
   const input = num(usage.input_tokens);
   const created = num(usage.cache_creation_input_tokens);
   const read = num(usage.cache_read_input_tokens);
+  const messageId = typeof entry.message?.id === "string" ? entry.message.id : null;
+  const requestId = typeof entry.requestId === "string" ? entry.requestId : null;
   return {
+    dedupeKey: messageId || requestId ? `${messageId ?? ""}|${requestId ?? ""}` : null,
     sessionId: typeof entry.sessionId === "string" ? entry.sessionId : fallbackSessionId,
     project,
     day: dayKey(at),
@@ -81,6 +85,9 @@ export function summarizeSessions(entries: UsageEntry[], weekStartKey: string): 
   };
 }
 
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
+const MAX_LINE_CHARS = 1024 * 1024;
+
 export function expandHome(p: string): string {
   return p === "~" || p.startsWith("~/") ? path.join(os.homedir(), p.slice(1)) : p;
 }
@@ -97,18 +104,36 @@ export async function readSessionLogs(now: Date, dir: string = sessionLogsDir())
   for (const p of projects) {
     if (!p.isDirectory()) continue;
     const project = projectLabel(p.name);
-    const files = await readdir(path.join(dir, p.name)).catch(() => []);
-    for (const f of files) {
-      if (!f.endsWith(".jsonl")) continue;
+    const files = await readdir(path.join(dir, p.name), { withFileTypes: true }).catch(() => []);
+    for (const d of files) {
+      if (!d.name.endsWith(".jsonl") || !d.isFile()) continue; // symlinks and directories are never followed
+      const f = d.name;
       const file = path.join(dir, p.name, f);
       try {
-        if ((await stat(file)).mtimeMs < weekStartMs) continue; // untouched since before this week
+        const st = await stat(file);
+        if (st.mtimeMs < weekStartMs) continue; // untouched since before this week
+        if (st.size > MAX_FILE_BYTES) {
+          skipped++;
+          continue;
+        }
+        const seen = new Set<string>();
         const lines = createInterface({ input: createReadStream(file, { encoding: "utf8" }), crlfDelay: Infinity });
         for await (const line of lines) {
           if (!line.trim()) continue;
+          if (line.length > MAX_LINE_CHARS) {
+            skipped++;
+            continue;
+          }
           const entry = extractUsage(line, f.replace(/\.jsonl$/, ""), project);
           if (entry === "bad") skipped++; // only a count; malformed lines are never reported further
-          else if (entry) entries.push(entry);
+          else if (entry) {
+            // One line is written per content block of a message, each repeating the same usage: count it once.
+            if (entry.dedupeKey) {
+              if (seen.has(entry.dedupeKey)) continue;
+              seen.add(entry.dedupeKey);
+            }
+            entries.push(entry);
+          }
         }
       } catch {
         skipped++; // an unreadable file is counted, never thrown

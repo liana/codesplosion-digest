@@ -28,6 +28,33 @@ const startOf = (key: string) => {
 };
 const iso = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
+const REPO_CONCURRENCY = 5;
+
+// Runs fn over items with at most `limit` in flight; results keep the input order and never reject.
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await Promise.allSettled([fn(items[i])]).then(([r]) => r);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+// Only a real github.com https link is passed through; anything else is rebuilt from the repo and sha.
+function commitUrl(htmlUrl: string, fullName: string, sha: string): string {
+  try {
+    const u = new URL(htmlUrl);
+    if (u.protocol === "https:" && u.hostname === "github.com") return u.href;
+  } catch {
+    // fall through to the built link
+  }
+  return `https://github.com/${fullName.split("/").map(encodeURIComponent).join("/")}/commit/${sha}`;
+}
+
 async function get(url: string, token: string, fetcher: Fetcher): Promise<unknown> {
   const res = await fetcher(url, {
     method: "GET",
@@ -49,17 +76,20 @@ export async function getCommits(date: string, fetcher: Fetcher = politeFetch): 
     (r) => r.pushed_at !== null && new Date(r.pushed_at) >= since,
   );
 
-  const perRepo = await Promise.all(
-    repos.map(async (repo) => {
-      const q = new URLSearchParams({ author: GITHUB.user, since: iso(since), until: iso(until), per_page: "100" });
-      const rows = Commits.parse(await get(`${GITHUB.api}/repos/${repo.full_name}/commits?${q}`, token, fetcher));
-      return rows.flatMap((c): Commit[] => {
-        const at = c.commit.author?.date ?? c.commit.committer?.date;
-        const when = at ? new Date(at) : null;
-        if (!when || when < since || when >= until) return [];
-        return [{ repo: repo.full_name.split("/").pop() ?? repo.full_name, sha: c.sha.slice(0, 7), message: c.commit.message.split("\n")[0].trim(), url: c.html_url, at: when.toISOString() }];
-      });
-    }),
-  );
-  return perRepo.flat().sort((a, b) => b.at.localeCompare(a.at));
+  const settled = await mapLimit(repos, REPO_CONCURRENCY, async (repo) => {
+    const repoPath = repo.full_name.split("/").map(encodeURIComponent).join("/");
+    const q = new URLSearchParams({ author: GITHUB.user, since: iso(since), until: iso(until), per_page: "100" });
+    const rows = Commits.parse(await get(`${GITHUB.api}/repos/${repoPath}/commits?${q}`, token, fetcher));
+    return rows.flatMap((c): (Commit & { full: string })[] => {
+      const at = c.commit.author?.date ?? c.commit.committer?.date;
+      const when = at ? new Date(at) : null;
+      if (!when || when < since || when >= until) return [];
+      return [{ full: c.sha, repo: repo.full_name.split("/").pop() ?? repo.full_name, sha: c.sha.slice(0, 7), message: c.commit.message.split("\n")[0].trim(), url: commitUrl(c.html_url, repo.full_name, c.sha), at: when.toISOString() }];
+    });
+  });
+  const ok = settled.filter((r): r is PromiseFulfilledResult<(Commit & { full: string })[]> => r.status === "fulfilled");
+  if (repos.length > 0 && ok.length === 0) throw new Error("GitHub commits didn't load for any repo.");
+  const bySha = new Map<string, Commit>(); // the same commit can come back through a fork or a renamed repo
+  for (const { full, ...c } of ok.flatMap((r) => r.value)) if (!bySha.has(full)) bySha.set(full, c);
+  return [...bySha.values()].sort((a, b) => b.at.localeCompare(a.at));
 }

@@ -53,3 +53,16 @@ test("no admin key or a failed answer throws, so Pulse can name the failure", as
     cleanup();
   }
 });
+
+test("hitting the page limit with more pages still pending throws instead of under-counting", async () => {
+  const cleanup = withSecrets("ANTHROPIC_ADMIN_KEY=invented\n");
+  try {
+    const fetcher = (async (url: string) => {
+      const body = new URL(url).pathname.includes("cost") ? { data: [] } : { data: [], has_more: true, next_page: "more" };
+      return new Response(JSON.stringify(body));
+    }) as typeof fetch;
+    await assert.rejects(fetchAnthropicToday(NOW, fetcher), /page limit/);
+  } finally {
+    cleanup();
+  }
+});

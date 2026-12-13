@@ -32,6 +32,8 @@ const Tokens = z.object({
   next_page: z.string().nullable().optional(),
 });
 
+const USAGE_PAGE_LIMIT = 10;
+
 async function get(url: string, headers: Record<string, string>, fetcher: Fetcher): Promise<unknown> {
   const res = await fetcher(url, { method: "GET", headers });
   if (!res.ok) throw new Error(`Anthropic answered ${res.status}.`);
@@ -54,7 +56,7 @@ export async function fetchAnthropicToday(now: Date, fetcher: Fetcher = politeFe
   // /usage_report/messages: hourly buckets, followed while has_more.
   let tokens = 0;
   let page: string | null | undefined;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < USAGE_PAGE_LIMIT; i++) {
     const q = new URLSearchParams({ starting_at: iso(dayStart(now)), ending_at: iso(now), bucket_width: "1h", limit: "168" });
     if (page) q.set("page", page);
     const usage = Tokens.parse(await get(`${ANTHROPIC_ADMIN.base}${ANTHROPIC_ADMIN.usagePath}?${q}`, base, fetcher));
@@ -64,6 +66,7 @@ export async function fetchAnthropicToday(now: Date, fetcher: Fetcher = politeFe
       }
     }
     if (!usage.has_more || !usage.next_page) break;
+    if (i === USAGE_PAGE_LIMIT - 1) throw new Error("Anthropic usage had more pages than the page limit allows.");
     page = usage.next_page;
   }
   return { costUsd: Math.max(0, costUsd), tokens: Math.round(tokens) };

@@ -76,3 +76,14 @@ test("a host change drops the body, the method and the credentials; the same hos
   assert.equal(same[1].method, "POST");
   assert.equal(same[1].headers.get("authorization"), "Bearer x");
 });
+
+test("a cross-host redirect forwards no credential headers, whatever their names", async () => {
+  const calls = stub((url) => (url.hostname === "a.example" ? redirect("https://b.example/next") : new Response("ok")));
+  await politeFetch("https://a.example/start", {
+    headers: { "x-api-key": "k", authorization: "Bearer x", cookie: "c=1", "anthropic-version": "v", "anthropic-beta": "b", accept: "application/json" },
+  });
+  assert.equal(calls.length, 2);
+  for (const h of ["x-api-key", "authorization", "cookie", "anthropic-version", "anthropic-beta"]) assert.equal(calls[1].headers.get(h), null, h);
+  assert.equal(calls[1].headers.get("accept"), "application/json");
+  assert.equal(calls[0].headers.get("x-api-key"), "k");
+});
