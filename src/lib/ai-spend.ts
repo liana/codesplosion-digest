@@ -20,7 +20,7 @@ export async function weekSpend(db: Db, now: Date): Promise<WeekSpend> {
   const start = weekStart(now);
   const rows = await db.aiCall.groupBy({
     by: ["tier"],
-    where: { createdAt: { gte: start.at, lte: now } },
+    where: { createdAt: { gte: start.at } }, // no upper bound: a caller that reuses one `now` must still see the calls it just made
     _sum: { costMicroUsd: true },
     _count: { _all: true },
   });

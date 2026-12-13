@@ -37,3 +37,14 @@ test("weekSpend sums this week's calls by tier and ignores last week's", async (
     await cleanup();
   }
 });
+
+test("weekSpend counts calls logged after the `now` it was given, so a refresh reusing one `now` sees its own spend", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const now = new Date(2026, 11, 10, 9, 0);
+    await db.aiCall.create({ data: call("FAST", 150_000, new Date(2026, 11, 10, 9, 0, 5)) }); // written after `now`
+    assert.equal((await weekSpend(db, now)).spentMicroUsd, 150_000);
+  } finally {
+    await cleanup();
+  }
+});
