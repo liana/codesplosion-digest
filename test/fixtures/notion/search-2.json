@@ -1,0 +1,289 @@
+{
+  "object": "list",
+  "results": [
+    {
+      "object": "page",
+      "id": "co-marlow",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-12-05T09:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/co-marlow",
+      "parent": {
+        "type": "page_id",
+        "page_id": "contracts1"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Marlow Robotics"
+              },
+              "plain_text": "Marlow Robotics"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "sub-pricing",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-08-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/sub-pricing",
+      "parent": {
+        "type": "page_id",
+        "page_id": "co-fernhill"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Old pricing talk"
+              },
+              "plain_text": "Old pricing talk"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "sub-empty",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-12-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/sub-empty",
+      "parent": {
+        "type": "page_id",
+        "page_id": "co-fernhill"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Empty notes"
+              },
+              "plain_text": "Empty notes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "co-archived",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-12-01T12:00:00.000Z",
+      "archived": true,
+      "in_trash": false,
+      "url": "https://www.notion.so/co-archived",
+      "parent": {
+        "type": "page_id",
+        "page_id": "prospects1"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Gone Co"
+              },
+              "plain_text": "Gone Co"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "misc-archive",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-10-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/misc-archive",
+      "parent": {
+        "type": "page_id",
+        "page_id": "root0001"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Archive"
+              },
+              "plain_text": "Archive"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "co-misc",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-12-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/co-misc",
+      "parent": {
+        "type": "page_id",
+        "page_id": "misc-archive"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Not A Company"
+              },
+              "plain_text": "Not A Company"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "db-row",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-12-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/db-row",
+      "parent": {
+        "type": "database_id",
+        "database_id": "db1"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Database row"
+              },
+              "plain_text": "Database row"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "contracts1",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-09-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/contracts1",
+      "parent": {
+        "type": "page_id",
+        "page_id": "root0001"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Contracts"
+              },
+              "plain_text": "Contracts"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "prospects1",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-09-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/prospects1",
+      "parent": {
+        "type": "page_id",
+        "page_id": "root0001"
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Prospects"
+              },
+              "plain_text": "Prospects"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "object": "page",
+      "id": "root0001",
+      "created_time": "2026-01-02T10:00:00.000Z",
+      "last_edited_time": "2026-09-01T12:00:00.000Z",
+      "archived": false,
+      "in_trash": false,
+      "url": "https://www.notion.so/root0001",
+      "parent": {
+        "type": "workspace",
+        "workspace": true
+      },
+      "properties": {
+        "title": {
+          "id": "title",
+          "type": "title",
+          "title": [
+            {
+              "type": "text",
+              "text": {
+                "content": "Codesplosion"
+              },
+              "plain_text": "Codesplosion"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "next_cursor": null,
+  "has_more": false,
+  "type": "page_or_database",
+  "page_or_database": {}
+}
