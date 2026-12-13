@@ -8,6 +8,6 @@ const json = (body) => new Response(JSON.stringify(body), { status: 200, headers
 
 export const hosts = {
   "api.open-meteo.com": () => json({ current: { temperature_2m: 33.6, weather_code: 71 }, daily: { temperature_2m_max: [38.2], temperature_2m_min: [27.4] } }),
-  "stoic-quotes.com": () => json({ text: "Invented smoke quote about steady work.", author: "A. Tester" }),
+  "www.onestoicquote.com": () => json({ quote: "Invented smoke quote about steady work.", author: "A. Tester", id: "q0", tradition: "stoic" }),
   "astrostyle.com": () => new Response(FEED, { status: 200, headers: { "content-type": "application/rss+xml" } }),
 };

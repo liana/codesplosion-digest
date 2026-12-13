@@ -82,7 +82,7 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 | Public feeds and pages | Small fetch helper: one request per source per refresh, timeout, caching headers, clear user agent, LinkedIn blocked | Newsletter pages, company descriptions, news |
 | Astrostyle | Feed, Virgo daily text, opening sentences verbatim, credited, Read more link, no fallback | Horoscope |
 | Open-Meteo | Browser geolocation, fallback city in config | Weather |
-| stoic-quotes.com | Public API, author always shown | Quote |
+| onestoicquote.com (replaced stoic-quotes.com, down Dec 13) | Public API, author always shown | Quote |
 | Anthropic Admin API | Read-only usage and cost endpoints only | Pulse |
 | GitHub | Fine-grained read-only token | Pulse, shipped log |
 | Claude Code session logs | Local files on the machine running Claude Code (`~/.claude/projects/*/*.jsonl`); token counts only, never message content | Pulse |

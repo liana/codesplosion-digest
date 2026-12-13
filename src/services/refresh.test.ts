@@ -18,7 +18,7 @@ function stubSources(now: Date, down: string[] = []) {
     hits[host] = (hits[host] ?? 0) + 1;
     if (down.includes(host)) return new Response("down", { status: 500 });
     if (host === "api.open-meteo.com") return json({ current: { temperature_2m: 20, weather_code: 0 }, daily: { temperature_2m_max: [25], temperature_2m_min: [15] } });
-    if (host === "stoic-quotes.com") return json({ text: "Steady work.", author: "A. Tester" });
+    if (host === "www.onestoicquote.com") return json({ quote: "Steady work.", author: "A. Tester", id: "q0", tradition: "stoic" });
     if (host === "astrostyle.com") return new Response(feedXml(now), { status: 200 });
     throw new Error(`unexpected host ${host}`);
   }) as typeof fetch;
@@ -40,7 +40,7 @@ test("a refresh writes one finished RefreshRun and caches the quote and horoscop
     assert.ok(runs[0].finishedAt);
 
     await refreshContext(db, now); // same day: weather again, quote and horoscope from the cache
-    assert.deepEqual([hits["api.open-meteo.com"], hits["stoic-quotes.com"], hits["astrostyle.com"]], [2, 1, 1]);
+    assert.deepEqual([hits["api.open-meteo.com"], hits["www.onestoicquote.com"], hits["astrostyle.com"]], [2, 1, 1]);
     assert.equal(await db.dailyContent.count(), 2);
   } finally {
     await cleanup();

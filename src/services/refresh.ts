@@ -1,7 +1,7 @@
 // One banner refresh: weather every time, quote and horoscope once per day. Writes a RefreshRun with its failures.
 import type { Db } from "../lib/db.ts";
 import type { Banner, SourceFailure } from "../lib/view-types.ts";
-import { HOROSCOPE } from "../config/context-sources.ts";
+import { HOROSCOPE, QUOTE } from "../config/context-sources.ts";
 import { MOOD_HISTORY_WEEKS } from "../config/mood.ts";
 import { dayKey } from "../lib/dates.ts";
 import { bannerDefaultExpanded } from "../lib/workday.ts";
@@ -83,7 +83,7 @@ export async function refreshContext(db: Db, now: Date, coords?: Coords): Promis
   try {
     [weather] = await Promise.all([
       fetchWeather(coords).catch(() => (failures.push(fail("Open-Meteo", "Weather")), null)),
-      dailyContent(db, date, "QUOTE", fetchQuote).catch(() => (failures.push(fail("stoic-quotes.com", "The quote")), null)),
+      dailyContent(db, date, "QUOTE", fetchQuote).catch(() => (failures.push(fail(QUOTE.name, "The quote")), null)),
       dailyContent(db, date, "HOROSCOPE", async () => {
         const h = await fetchHoroscope(now);
         return { text: h.text, url: h.url };

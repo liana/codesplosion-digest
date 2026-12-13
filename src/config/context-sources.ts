@@ -6,7 +6,8 @@ export const WEATHER = {
 } as const;
 
 export const QUOTE = {
-  url: "https://stoic-quotes.com/api/quote", // returns { text, author }; the author is always shown
+  url: "https://www.onestoicquote.com/api/quote", // returns { quote, author, ... }; the author is always shown. Replaced stoic-quotes.com (402 since Dec 13)
+  name: "onestoicquote.com",
 } as const;
 
 export const HOROSCOPE = {
