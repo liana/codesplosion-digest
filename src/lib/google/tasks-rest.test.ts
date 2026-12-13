@@ -29,12 +29,14 @@ const localNoon = (key: string, h: number) => {
   return new Date(y, m - 1, d, h, 0).toISOString();
 };
 
-test("list returns open tasks due on or before the day and tasks completed that local day, with dates only", async () => {
+test("list returns open tasks that are undated or due on or before the day (not future-dated ones) and tasks completed that local day, with dates only", async () => {
   const { client, calls } = setup((c) =>
     c.url.searchParams.get("showCompleted") === "false"
       ? Response.json({ items: [
           { id: "a", title: "Open today", status: "needsAction", due: "2026-12-14T00:00:00.000Z" },
           { id: "b", title: "Overdue", status: "needsAction", due: "2026-12-10T00:00:00.000Z" },
+          { id: "u", title: "Undated", status: "needsAction" },
+          { id: "f", title: "Future", status: "needsAction", due: "2026-12-15T00:00:00.000Z" },
         ] })
       : Response.json({ items: [
           { id: "c", title: "Done today", status: "completed", due: "2026-12-14T00:00:00.000Z", completed: localNoon("2026-12-14", 9) },
@@ -45,11 +47,12 @@ test("list returns open tasks due on or before the day and tasks completed that 
   assert.deepEqual(tasks.map((t) => [t.id, t.due, t.completedOn]), [
     ["a", "2026-12-14", null],
     ["b", "2026-12-10", null],
+    ["u", null, null],
     ["c", "2026-12-14", "2026-12-14"],
   ]);
   const open = calls.find((c) => c.url.searchParams.get("showCompleted") === "false")!;
   assert.equal(open.url.pathname, "/tasks/v1/lists/@default/tasks");
-  assert.equal(open.url.searchParams.get("dueMax"), "2026-12-14T23:59:59.999Z");
+  assert.equal(open.url.searchParams.has("dueMax"), false); // dueMax would drop undated tasks; the date filter runs locally
 });
 
 test("list follows page tokens", async () => {

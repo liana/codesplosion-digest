@@ -8,7 +8,7 @@ import { completeTask, getTasksSection, rollForward } from "./tasks.ts";
 
 const monday = new Date(2026, 11, 14, 10, 0); // Monday 2026-12-14
 
-test("the section lists unfinished tasks due today or earlier plus tasks completed today, and skips undated tasks", async () => {
+test("the section lists unfinished tasks due today or earlier plus tasks completed today, with undated tasks after the dated ones", async () => {
   const { db, cleanup } = await tempDb();
   try {
     const { client } = fakeTasksClient([
@@ -21,7 +21,7 @@ test("the section lists unfinished tasks due today or earlier plus tasks complet
       task("done-yesterday", "2026-12-13", "2026-12-13"),
     ]);
     const section = await getTasksSection(db, monday, client);
-    assert.deepEqual(section.data.map((t) => [t.id, t.completed]), [["today", false], ["overdue", false], ["done", true]]);
+    assert.deepEqual(section.data.map((t) => [t.id, t.completed]), [["overdue", false], ["today", false], ["undated", false], ["done", true], ["done-undated", true]]);
     assert.equal(section.data.find((t) => t.id === "overdue")!.due, "2026-12-10"); // keeps its own date, so the card can mark it overdue
     assert.deepEqual(section.status.failures, []);
   } finally {
@@ -57,6 +57,30 @@ test("completeTask calls complete once and nothing else", async () => {
   const { client, calls } = fakeTasksClient([task("a", "2026-12-14")]);
   await completeTask(client, "a");
   assert.deepEqual(calls, ["complete:a"]);
+});
+
+test("undated open tasks follow the dated ones, oldest due first, and completed tasks come last", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("u1", null), task("done", "2026-12-14", "2026-12-14"), task("today", "2026-12-14"), task("old", "2026-12-01"), task("u2", null)]);
+    const section = await getTasksSection(db, monday, client);
+    assert.deepEqual(section.data.map((t) => t.id), ["old", "today", "u1", "u2", "done"]);
+    assert.equal(section.data.find((t) => t.id === "u1")!.due, null);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("roll-forward leaves undated tasks alone and counts only the dated ones it moves", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client, calls, tasks } = fakeTasksClient([task("dated", "2026-12-14"), task("undated", null)]);
+    assert.deepEqual(await rollForward(db, client, "2026-12-14", monday), { moved: 1, to: "2026-12-15" });
+    assert.deepEqual(calls.filter((c) => c !== "list"), ["setDue:dated:2026-12-15"]);
+    assert.equal(tasks.find((t) => t.id === "undated")!.due, null);
+  } finally {
+    await cleanup();
+  }
 });
 
 test("roll-forward moves every unfinished task due on or before the day, calls only setDue, and records rolledForwardAt", async () => {

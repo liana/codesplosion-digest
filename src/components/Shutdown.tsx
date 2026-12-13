@@ -26,7 +26,7 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
           <>
             <span className="meta">
               {shutAt ? `Shut down at ${shutAt} · ` : `Opens at ${hhmmText(TODAY.shutdownAt)} · `}
-              {tasksDown ? `${commits} commits shipped · ${tasksDown.message}` : `${shipped} tasks and ${commits} commits shipped · ${data.unfinishedCount} unfinished`}
+              {tasksDown ? `${commits} commits shipped · ${tasksDown.message}` : `${shipped} tasks and ${commits} commits shipped · ${data.unfinishedCount} dated unfinished`}
             </span>
             {!shutAt && <span className="right"><button type="button" className="btn" onClick={onShutNow}>Shut down now</button></span>}
           </>
@@ -58,12 +58,12 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
                 <div className="roll">
                   <h3 className="label">Unfinished</h3>
                   {data.rolledForwardAt ? (
-                    <p>Unfinished tasks moved to <strong>{longDay(data.nextBusinessDay)}</strong> at {clockText(new Date(data.rolledForwardAt))}.</p>
+                    <p>Dated tasks moved to <strong>{longDay(data.nextBusinessDay)}</strong> at {clockText(new Date(data.rolledForwardAt))}.</p>
                   ) : (
-                    <p>{data.unfinishedCount} tasks are still due today or earlier. Roll forward moves them to <strong>{longDay(data.nextBusinessDay)}</strong>.</p>
+                    <p>{data.unfinishedCount} dated tasks are still due today or earlier. Roll forward moves them to <strong>{longDay(data.nextBusinessDay)}</strong>.</p>
                   )}
                   {(!data.rolledForwardAt || data.unfinishedCount > 0) && (
-                    <button type="button" className="btn" onClick={onRollForward} disabled={data.unfinishedCount === 0}>Move {data.unfinishedCount} tasks to {next}</button>
+                    <button type="button" className="btn" onClick={onRollForward} disabled={data.unfinishedCount === 0}>Move {data.unfinishedCount} dated tasks to {next}</button>
                   )}
                 </div>
               )}

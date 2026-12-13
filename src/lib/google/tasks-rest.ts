@@ -136,13 +136,18 @@ export function createTasksClient(deps: Deps): TasksClient {
       const dayEnd = fromDayKey(addDays(completedOn, 1));
       dayEnd.setHours(0, 0, 0, 0);
       const [open, done] = await Promise.all([
-        allPages(path, { showCompleted: "false", showHidden: "false", dueMax: `${dueOnOrBefore}T23:59:59.999Z` }),
+        // No dueMax: Google's dueMax filter drops undated tasks, which Today keeps. The date filter runs below.
+        allPages(path, { showCompleted: "false", showHidden: "false" }),
         skipCompleted
           ? Promise.resolve([])
           : allPages(path, { showCompleted: "true", showHidden: "true", completedMin: dayStart.toISOString(), completedMax: dayEnd.toISOString() }),
       ]);
       const byId = new Map<string, RawTask>();
-      for (const t of open) if (t.status !== "completed") byId.set(t.id, toRaw(t));
+      for (const t of open) {
+        if (t.status === "completed") continue;
+        const raw = toRaw(t);
+        if (raw.due === null || raw.due <= dueOnOrBefore) byId.set(raw.id, raw); // undated, or due on or before the day
+      }
       for (const t of done) {
         const raw = toRaw(t);
         if (raw.completedOn === completedOn) byId.set(raw.id, raw);
