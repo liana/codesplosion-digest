@@ -1,6 +1,7 @@
 "use client";
 // The priority chosen last night, shown this morning and editable. Nothing is saved until Save.
 import { useState } from "react";
+import { chosenBeforeDay } from "../lib/priority-label.ts";
 import type { Section } from "../lib/view-types.ts";
 
 type Props = { priority: Section<"priority">; error: string | null; onSave: (text: string) => Promise<boolean> };
@@ -23,7 +24,7 @@ export function PriorityCard({ priority, error, onSave }: Props) {
 
   return (
     <div className="card">
-      <p className="label">Top priority{text && priority.data.acceptedAt ? " · chosen last night" : ""}</p>
+      <p className="label">Top priority{text && chosenBeforeDay(priority.data.acceptedAt, priority.data.forDate) ? " · chosen last night" : ""}</p>
       {editing ? (
         <>
           <textarea className="note-in" rows={2} maxLength={200} value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Top priority" autoFocus />

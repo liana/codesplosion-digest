@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { ShutdownControls } from "../hooks/useShutdown.ts";
+import { tasksFailure } from "../lib/shutdown-view.ts";
 import { clockText, hhmmText, longDay, weekdayName } from "../lib/dates.ts";
 import { TODAY } from "../config/today.ts";
 
@@ -15,6 +16,7 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
   const t = data.tomorrow;
   const [note, setNote] = useState(data.shippedNote ?? "");
   const [priority, setPriority] = useState(t.text ?? t.draft?.text ?? "");
+  const tasksDown = tasksFailure(section.status.failures);
   const shutAt = data.shutdownAt ? clockText(new Date(data.shutdownAt)) : null;
   return (
     <div className="card">
@@ -24,7 +26,7 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
           <>
             <span className="meta">
               {shutAt ? `Shut down at ${shutAt} · ` : `Opens at ${hhmmText(TODAY.shutdownAt)} · `}
-              {shipped} tasks and {commits} commits shipped · {data.unfinishedCount} unfinished
+              {tasksDown ? `${commits} commits shipped · ${tasksDown.message}` : `${shipped} tasks and ${commits} commits shipped · ${data.unfinishedCount} unfinished`}
             </span>
             {!shutAt && <span className="right"><button type="button" className="btn" onClick={onShutNow}>Shut down now</button></span>}
           </>
@@ -52,17 +54,19 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
               />
             </div>
             <div>
-              <div className="roll">
-                <h3 className="label">Unfinished</h3>
-                {data.rolledForwardAt ? (
-                  <p>Unfinished tasks moved to <strong>{longDay(data.nextBusinessDay)}</strong> at {clockText(new Date(data.rolledForwardAt))}.</p>
-                ) : (
-                  <p>{data.unfinishedCount} tasks are still due today or earlier. Roll forward moves them to <strong>{longDay(data.nextBusinessDay)}</strong>.</p>
-                )}
-                {(!data.rolledForwardAt || data.unfinishedCount > 0) && (
-                  <button type="button" className="btn" onClick={onRollForward} disabled={data.unfinishedCount === 0}>Move {data.unfinishedCount} tasks to {next}</button>
-                )}
-              </div>
+              {!tasksDown && (
+                <div className="roll">
+                  <h3 className="label">Unfinished</h3>
+                  {data.rolledForwardAt ? (
+                    <p>Unfinished tasks moved to <strong>{longDay(data.nextBusinessDay)}</strong> at {clockText(new Date(data.rolledForwardAt))}.</p>
+                  ) : (
+                    <p>{data.unfinishedCount} tasks are still due today or earlier. Roll forward moves them to <strong>{longDay(data.nextBusinessDay)}</strong>.</p>
+                  )}
+                  {(!data.rolledForwardAt || data.unfinishedCount > 0) && (
+                    <button type="button" className="btn" onClick={onRollForward} disabled={data.unfinishedCount === 0}>Move {data.unfinishedCount} tasks to {next}</button>
+                  )}
+                </div>
+              )}
               <div className="tomorrow">
                 <h3 className="label">Tomorrow&apos;s priority · {t.text ? `saved for ${next}` : `for ${next}`}</h3>
                 <textarea className="note-in" maxLength={200} rows={2} value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Tomorrow's priority" placeholder="What is the one thing for tomorrow?" />

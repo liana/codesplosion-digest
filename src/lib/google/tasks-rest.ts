@@ -20,9 +20,27 @@ type Deps = {
 const PAGE_SIZE = "100";
 const MAX_PAGES = 10;
 
-// The allowlist. A new Tasks call has to be added here on purpose.
+// The list query the REST client understands: the contract's query plus an optional switch to skip the completed-today read.
+export type ListQuery = Parameters<TasksClient["list"]>[0] & { skipCompleted?: boolean };
+
+// The allowlist. A new Tasks call has to be added here on purpose. Paths are checked after URL normalization, so "." and ".."
+// segments (and their percent-encoded forms) have already collapsed and can't make a write path look like another one.
+const API_PREFIX = new URL(GOOGLE_API.tasks).pathname; // /tasks/v1
 const READ_PATHS = [/^\/users\/@me\/lists$/, /^\/lists\/[^/]+\/tasks$/];
 const WRITE_PATH = /^\/lists\/[^/]+\/tasks\/[^/]+$/;
+const DUE_BODY = /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/;
+
+// True for the one read and the two writes: GET of a list or its tasks, PATCH of exactly {status:"completed"} or exactly {due}.
+export function allowedCall(method: string, pathname: string, body: Record<string, unknown> | undefined): boolean {
+  if (!pathname.startsWith(`${API_PREFIX}/`)) return false;
+  const path = pathname.slice(API_PREFIX.length);
+  if (method === "GET") return body === undefined && READ_PATHS.some((p) => p.test(path));
+  if (method !== "PATCH" || !WRITE_PATH.test(path) || !body) return false;
+  const keys = Object.keys(body);
+  if (keys.length !== 1) return false;
+  if (keys[0] === "status") return body.status === "completed";
+  return keys[0] === "due" && typeof body.due === "string" && DUE_BODY.test(body.due);
+}
 
 const listPath = (listId: string) => `/lists/${listId.startsWith("@") ? listId : encodeURIComponent(listId)}/tasks`;
 
@@ -36,19 +54,29 @@ const toRaw = (t: ApiTask): RawTask => ({
 
 export function createTasksClient(deps: Deps): TasksClient {
   const { token, doFetch = politeFetch } = deps;
-  const mode = deps.list ?? (process.env[TASK_LISTS.envVar] === "test" ? "test" : "live");
+  // Unset means the live list. Anything set must be exactly "test"; a typo never falls back to touching real tasks.
+  function listMode(): "live" | "test" {
+    if (deps.list) return deps.list;
+    const value = process.env[TASK_LISTS.envVar];
+    if (value === undefined) return "live";
+    if (value === "test") return "test";
+    throw new GoogleError(`${TASK_LISTS.envVar} must be "test" or unset.`);
+  }
 
   async function call<T>(method: "GET" | "PATCH", path: string, opts: { query?: Record<string, string>; body?: Record<string, string> } = {}): Promise<T> {
-    const allowed = method === "GET" ? READ_PATHS.some((p) => p.test(path)) : WRITE_PATH.test(path);
-    if (!allowed) throw new GoogleError(`Refusing Google Tasks call ${method} ${path}.`);
     const url = new URL(`${GOOGLE_API.tasks}${path}`);
+    if (url.origin !== new URL(GOOGLE_API.tasks).origin || !allowedCall(method, url.pathname, opts.body)) {
+      throw new GoogleError(`Refusing Google Tasks call ${method} ${url.pathname}.`);
+    }
     for (const [k, v] of Object.entries(opts.query ?? {})) url.searchParams.set(k, v);
     for (let attempt = 0; ; attempt++) {
       let res: Response;
+      let accessToken = "";
       try {
+        accessToken = await token.get();
         res = await doFetch(url.href, {
           method,
-          headers: { authorization: `Bearer ${await token.get()}`, ...(opts.body ? { "content-type": "application/json" } : {}) },
+          headers: { authorization: `Bearer ${accessToken}`, ...(opts.body ? { "content-type": "application/json" } : {}) },
           body: opts.body ? JSON.stringify(opts.body) : undefined,
         });
       } catch (err) {
@@ -56,7 +84,7 @@ export function createTasksClient(deps: Deps): TasksClient {
         throw new GoogleError("Couldn't reach Google Tasks. Check the connection.");
       }
       if (res.status === 401 && attempt === 0) {
-        token.invalidate(); // the cached access token went stale; exchange the refresh token once more
+        token.invalidate(accessToken); // the cached access token went stale; exchange the refresh token once more
         continue;
       }
       if (res.status === 401) throw new GoogleSignInNeeded("work");
@@ -72,13 +100,20 @@ export function createTasksClient(deps: Deps): TasksClient {
       const page = await call<Page<ApiTask>>("GET", path, { query: { ...query, maxResults: PAGE_SIZE, ...(pageToken ? { pageToken } : {}) } });
       items.push(...(page.items ?? []));
       pageToken = page.nextPageToken;
-      if (!pageToken) break;
+      if (!pageToken) return items;
     }
-    return items;
+    // Still more pages at the cap: a short list would look complete, so fail instead.
+    throw new GoogleError("Google Tasks has more tasks than Today can read. Finish or clear some.");
   }
 
   let listId: Promise<string> | undefined;
   function resolveList(): Promise<string> {
+    let mode: "live" | "test";
+    try {
+      mode = listMode();
+    } catch (err) {
+      return Promise.reject(err);
+    }
     if (mode === "live") return Promise.resolve(TASK_LISTS.live.id);
     listId ??= (async () => {
       const title = TASK_LISTS.test.title;
@@ -94,7 +129,7 @@ export function createTasksClient(deps: Deps): TasksClient {
   }
 
   return {
-    async list({ dueOnOrBefore, completedOn }) {
+    async list({ dueOnOrBefore, completedOn, skipCompleted }: ListQuery) {
       const path = listPath(await resolveList());
       const dayStart = fromDayKey(completedOn);
       dayStart.setHours(0, 0, 0, 0);
@@ -102,7 +137,9 @@ export function createTasksClient(deps: Deps): TasksClient {
       dayEnd.setHours(0, 0, 0, 0);
       const [open, done] = await Promise.all([
         allPages(path, { showCompleted: "false", showHidden: "false", dueMax: `${dueOnOrBefore}T23:59:59.999Z` }),
-        allPages(path, { showCompleted: "true", showHidden: "true", completedMin: dayStart.toISOString(), completedMax: dayEnd.toISOString() }),
+        skipCompleted
+          ? Promise.resolve([])
+          : allPages(path, { showCompleted: "true", showHidden: "true", completedMin: dayStart.toISOString(), completedMax: dayEnd.toISOString() }),
       ]);
       const byId = new Map<string, RawTask>();
       for (const t of open) if (t.status !== "completed") byId.set(t.id, toRaw(t));

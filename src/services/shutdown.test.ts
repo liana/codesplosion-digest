@@ -100,3 +100,26 @@ test("when getCommits throws, what shipped still lists tasks with no commits and
     await cleanup();
   }
 });
+
+test("shutdownNow answers the stored time, and a second click answers the first", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const first = new Date(2026, 11, 11, 16, 30);
+    assert.equal(await shutdownNow(db, "2026-12-11", first), first.toISOString());
+    assert.equal(await shutdownNow(db, "2026-12-11", new Date(2026, 11, 11, 17, 0)), first.toISOString());
+  } finally {
+    await cleanup();
+  }
+});
+
+test("shutdown and the shipped note refuse a date later than the server's today", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    await assert.rejects(shutdownNow(db, "2026-12-12", friday), /hasn't started/);
+    await assert.rejects(saveShippedNote(db, "2026-12-12", "Early", friday), /hasn't started/);
+    assert.equal(await db.day.findUnique({ where: { date: "2026-12-12" } }), null);
+    await saveShippedNote(db, "2026-12-11", "Today is fine", friday);
+  } finally {
+    await cleanup();
+  }
+});
