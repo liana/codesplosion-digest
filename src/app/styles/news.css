@@ -1,1 +1,86 @@
-/* Slice 4a styles (the newsletter pages). Use the tokens in globals.css; this stream styles only here. */
+/* Slice 4a styles (the newsletter pages). Uses the tokens in globals.css; this stream styles only here.
+   One format for all three pages. data-lane on .nv gives each page its own look: AI is a dark terminal slab and a dense
+   three-column grid, Healthcare is a clinical sky wash with an ECG trace, Home & Design is warm with swatches and masonry columns. */
+
+.nv { padding-top: 1.6rem; }
+
+/* Masthead */
+.nv-masthead { margin-bottom: 1.6rem; }
+.nv-masthead h1 { font: 800 clamp(2.6rem, 7vw, 4.4rem)/0.95 var(--display); letter-spacing: -0.035em; margin: 0 0 0.5rem; }
+.nv-blurb { margin: 0 0 1.1rem; color: var(--moss-soft); max-width: 46ch; }
+.nv-empty { color: var(--moss-soft); border: 1px dashed var(--line); border-radius: var(--radius); padding: 2rem; text-align: center; }
+
+/* Source key: one entry per feed, in the color of its rule */
+.nv-key { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; }
+.nv-key li { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.4rem; font-size: 0.85rem; min-width: 0; }
+.nv-key i { width: 0.65rem; height: 0.65rem; border-radius: 50%; background: var(--src); flex: none; align-self: center; }
+.nv-key-name { font-weight: 600; }
+.nv-key-meta { font: 400 0.66rem var(--mono); color: var(--moss-soft); }
+.nv-flag { font-weight: 500; background: var(--pollen-wash); border: 1px solid var(--pollen); color: var(--moss); border-radius: 999px; padding: 0.05rem 0.5rem; }
+.nv-stale .nv-key-name { color: var(--moss-soft); }
+
+/* Cards */
+.nv-card { position: relative; background: var(--frost); border: 1px solid var(--line); border-left: 4px solid var(--src); border-radius: var(--radius); padding: 0.95rem 1.15rem 1.05rem; min-width: 0; transition: box-shadow 120ms; }
+.nv-card:hover { box-shadow: 0 6px 18px rgb(31 42 34 / 0.08); }
+.nv-card:focus-within { outline: 3px solid var(--pollen); outline-offset: 2px; }
+.nv-dateline { display: flex; justify-content: space-between; gap: 0.75rem; margin: 0 0 0.4rem; font: 500 0.64rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--moss-soft); }
+.nv-source { color: var(--src); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nv-dateline time { white-space: nowrap; }
+.nv-title { font: 700 1.08rem/1.25 var(--display); letter-spacing: -0.01em; margin: 0 0 0.45rem; overflow-wrap: anywhere; }
+.nv-title a { color: inherit; text-decoration: none; }
+.nv-title a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } /* the whole card is the link */
+.nv-title a:focus-visible { outline: none; }
+.nv-summary { margin: 0; font-size: 0.9rem; line-height: 1.45; color: var(--moss-soft); overflow-wrap: anywhere; }
+
+.nv-hero { padding: 1.5rem 1.6rem 1.7rem; margin-bottom: 1rem; }
+.nv-hero .nv-title { font-size: clamp(1.6rem, 3.6vw, 2.5rem); line-height: 1.1; letter-spacing: -0.025em; margin-bottom: 0.7rem; max-width: 26ch; }
+.nv-hero .nv-summary { font-size: 1.02rem; max-width: 62ch; }
+.nv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; margin-bottom: 1.4rem; }
+.nv-grid .nv-summary { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.nv-compact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.9rem; }
+.nv-compact .nv-card { padding: 0.6rem 0.9rem 0.7rem; border-radius: 10px; }
+.nv-compact .nv-title { font-size: 0.95rem; margin-bottom: 0.25rem; }
+.nv-compact .nv-summary { font-size: 0.82rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* AI: a dark terminal slab, mono datelines, a dense grid */
+[data-lane="AI"] .nv-masthead h1::before { content: ">"; font-family: var(--mono); font-weight: 500; color: var(--pollen); margin-right: 0.35em; }
+[data-lane="AI"] .nv-hero { background: var(--moss); border-color: var(--moss); border-left-color: var(--src); color: var(--frost); }
+[data-lane="AI"] .nv-hero .nv-dateline, [data-lane="AI"] .nv-hero .nv-summary { color: #C9D3CB; }
+[data-lane="AI"] .nv-hero .nv-source { color: var(--pollen); }
+[data-lane="AI"] .nv-card:not(.nv-hero) { border-radius: 6px; }
+[data-lane="AI"] .nv-title { font-family: var(--body); font-weight: 700; letter-spacing: 0; }
+[data-lane="AI"] .nv-hero .nv-title { font-family: var(--display); letter-spacing: -0.025em; }
+[data-lane="AI"] .nv-key { font-family: var(--mono); }
+
+/* Healthcare: a clinical sky wash, an ECG trace under the title, two wide columns */
+[data-lane="HEALTHCARE"] .nv-masthead h1 { color: #1B3F4A; }
+[data-lane="HEALTHCARE"] .nv-masthead { padding-bottom: 1.4rem; background: no-repeat left bottom / min(100%, 640px) 30px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 30' preserveAspectRatio='none'%3E%3Cpath d='M0 15 H210 L222 15 L232 3 L244 27 L254 15 H420 L430 15 L438 8 L446 15 H640' fill='none' stroke='%232F6F73' stroke-width='1.6' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
+[data-lane="HEALTHCARE"] .nv-hero { background: linear-gradient(180deg, var(--sky) 0%, #E4EEF0 70%, #EEF3EE 100%); border-color: #BBD3DC; border-left-color: var(--src); }
+[data-lane="HEALTHCARE"] .nv-hero .nv-summary { color: #3C4F52; }
+[data-lane="HEALTHCARE"] .nv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+[data-lane="HEALTHCARE"] .nv-grid .nv-title { font-size: 1.2rem; }
+[data-lane="HEALTHCARE"] .nv-grid .nv-summary { -webkit-line-clamp: 5; }
+[data-lane="HEALTHCARE"] .nv-card { border-radius: 8px; }
+
+/* Home & Design: swatches for sources, a warm hero in large type, masonry columns with a top rule */
+[data-lane="HOME_DESIGN"] .nv-masthead h1 { font-weight: 700; letter-spacing: -0.045em; color: #5A3A1E; }
+[data-lane="HOME_DESIGN"] .nv-key i { width: 1.7rem; height: 0.8rem; border-radius: 2px; }
+[data-lane="HOME_DESIGN"] .nv-hero { background: linear-gradient(135deg, var(--pollen-wash) 0%, var(--first-light) 100%); border-color: #EBD8A8; border-left-width: 1px; border-top: 8px solid var(--src); padding-top: 1.3rem; }
+[data-lane="HOME_DESIGN"] .nv-hero .nv-title { font-weight: 700; font-size: clamp(1.8rem, 4.4vw, 3.1rem); max-width: 22ch; }
+[data-lane="HOME_DESIGN"] .nv-hero .nv-summary { color: #5E5233; font-size: 1.1rem; }
+[data-lane="HOME_DESIGN"] .nv-grid { display: block; columns: 3; column-gap: 0.9rem; }
+[data-lane="HOME_DESIGN"] .nv-grid .nv-card { break-inside: avoid; margin-bottom: 0.9rem; }
+[data-lane="HOME_DESIGN"] .nv-grid .nv-summary { display: block; -webkit-line-clamp: unset; overflow: visible; }
+[data-lane="HOME_DESIGN"] .nv-card:not(.nv-hero) { border-left-width: 1px; border-top: 5px solid var(--src); border-radius: 4px 4px 14px 14px; }
+
+@media (max-width: 900px) {
+  .nv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-lane="HOME_DESIGN"] .nv-grid { columns: 2; }
+}
+@media (max-width: 640px) {
+  .nv { padding-top: 1rem; }
+  .nv-grid, .nv-compact, [data-lane="HEALTHCARE"] .nv-grid { grid-template-columns: minmax(0, 1fr); }
+  [data-lane="HOME_DESIGN"] .nv-grid { columns: 1; }
+  .nv-hero { padding: 1.1rem 1.1rem 1.25rem; }
+  .nv-key { flex-direction: column; }
+}

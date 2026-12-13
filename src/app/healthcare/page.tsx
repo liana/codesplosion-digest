@@ -1,11 +1,10 @@
-import { Header } from "../../components/Header.tsx";
-import { Placeholder } from "../../components/Placeholder.tsx";
+import { NewsView } from "../../components/news/NewsView.tsx";
+import { db } from "../../lib/db.ts";
+import { getNewsPage } from "../../services/news.ts";
 
-export default function Page() {
-  return (
-    <>
-      <Header current="/healthcare" />
-      <Placeholder title="Healthcare" blurb="Healthcare, including healthcare AI and biotech news" />
-    </>
-  );
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const now = new Date();
+  return <NewsView initial={await getNewsPage(db, "HEALTHCARE", now)} serverNow={now.toISOString()} />;
 }
