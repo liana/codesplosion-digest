@@ -48,11 +48,12 @@ console.log(`Saving to ${SECRETS_FILE}. Input is hidden. Press Enter to keep the
 for (const key of SECRET_KEYS) {
   const { name, label } = key;
   const prefix = "prefix" in key ? key.prefix : undefined;
+  const notPrefix = "notPrefix" in key ? key.notPrefix : undefined;
   const state = existing.has(name) ? "set" : "not set";
   for (;;) {
     const value = await askHidden(`${label} [${name}, ${state}]: `);
     if (value === "") break;
-    const problem = invalidValue(value, prefix);
+    const problem = invalidValue(value, prefix, notPrefix);
     if (!problem) {
       updates.set(name, value);
       break;

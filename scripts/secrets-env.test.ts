@@ -28,4 +28,6 @@ test("paste mistakes are rejected", () => {
   assert.equal(invalidValue("abc"), null);
   assert.match(invalidValue("sk-ant-admin01-x", "sk-ant-api") ?? "", /different kind of key/);
   assert.equal(invalidValue("sk-ant-api03-x", "sk-ant-api"), null);
+  assert.match(invalidValue("sk-ant-admin01-x", undefined, "sk-ant-admin") ?? "", /other kind of key/);
+  assert.equal(invalidValue("sk-ant-usr01-x", undefined, "sk-ant-admin"), null);
 });
