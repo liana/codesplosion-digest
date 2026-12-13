@@ -3,8 +3,7 @@ import { useState } from "react";
 import { MOOD_SCALE } from "../config/mood.ts";
 import { HOROSCOPE } from "../config/context-sources.ts";
 import type { MoodDay } from "../contracts/views.ts";
-import { addDays, dayKey, longDay, mondayOf } from "../lib/dates.ts";
-import { moodScore, weekNarrative } from "../lib/mood.ts";
+import { dayKey, longDay } from "../lib/dates.ts";
 import type { Banner } from "../lib/view-types.ts";
 import { greeting, sunPosition } from "../lib/workday.ts";
 import { MoodCheckIn } from "./MoodCheckIn.tsx";
@@ -22,22 +21,6 @@ type Props = {
 
 const emojiOf = (v: number | null) => (v === null ? null : MOOD_SCALE[v - 1].emoji);
 
-function weekDays(banner: Banner, todayKey: string): MoodDay[] {
-  const monday = mondayOf(todayKey);
-  const week = new Set(Array.from({ length: 7 }, (_, i) => addDays(monday, i)));
-  return banner.history.filter((d) => week.has(d.date)).map((d) => ({ ...d, score: moodScore(d.morning, d.evening) }));
-}
-
-function Problems({ banner }: { banner: Banner }) {
-  const { failures } = banner.status;
-  if (failures.length === 0) return null;
-  return (
-    <ul className="problems" role="status">
-      {failures.map((f) => <li key={f.source}>{f.message}</li>)}
-    </ul>
-  );
-}
-
 export function ContextBanner({ banner, now, expanded, moodError, weatherSettled, onToggle, onMood }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
   const todayKey = dayKey(now);
@@ -53,7 +36,6 @@ export function ContextBanner({ banner, now, expanded, moodError, weatherSettled
         <span className="i"><span className="k">Morning</span> {emojiOf(today.morning) ?? "Not yet"}</span>
         <span className="i"><span className="k">Evening</span> {emojiOf(today.evening) ?? "Not yet"}</span>
         {horoscope && <span className="i"><span className="k">♍ Virgo</span> {horoscope.text.slice(0, 60).trim()}…</span>}
-        {banner.status.failures.length > 0 && <span className="problem">{banner.status.failures[0].message}</span>}
         <button type="button" className="exp" onClick={onToggle} aria-expanded="false">Expand ▾</button>
         <div className="sun" />
         <div className="ground" />
@@ -86,19 +68,19 @@ export function ContextBanner({ banner, now, expanded, moodError, weatherSettled
           ) : (
             <p className="pending">{weatherSettled ? "Weather unavailable" : "Loading weather…"}</p>
           )}
-          {quote && (
+          {quote ? (
             <blockquote className="quote">
               “{quote.text}”
               <cite>{quote.author}</cite>
             </blockquote>
-          )}
-          {horoscope && (
+          ) : weatherSettled && <p className="pending">Quote unavailable</p>}
+          {horoscope ? (
             <p className="scope">
               <span className="sign">♍ {HOROSCOPE.sign} · today</span>
               {horoscope.text}{" "}
               <a href={horoscope.url} target="_blank" rel="noopener noreferrer">{horoscope.credit} · Read more ↗</a>
             </p>
-          )}
+          ) : weatherSettled && <p className="pending">Horoscope unavailable</p>}
         </div>
         <div className="pane">
           {editing && (
@@ -115,10 +97,8 @@ export function ContextBanner({ banner, now, expanded, moodError, weatherSettled
             selected={editing}
             onPick={(d) => setEditing(d === todayKey ? null : d)}
           />
-          <p className="narr">{weekNarrative(weekDays(banner, todayKey))}</p>
         </div>
       </div>
-      <Problems banner={banner} />
       <div className="sun" />
       <div className="ground" />
     </section>

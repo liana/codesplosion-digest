@@ -208,11 +208,9 @@
   .heat-wrap { display: grid; gap: 0.35rem; }
   .heat-key { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; font: 400 0.62rem var(--mono); color: var(--moss-soft); }
   .heat-key i { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 3px; vertical-align: middle; margin-right: 0.2rem; }
-  .narr { margin: 0; font: 500 0.95rem var(--display); }
   .problems { margin: 0; font: 400 0.78rem var(--mono); color: #8A3F2A; display: grid; gap: 0.15rem; position: relative; z-index: 3; }
   .sample { justify-self: start; }
   .pending { color: var(--moss-soft); font-size: 0.9rem; }
-  .compact .problem { font: 400 0.7rem var(--mono); color: #8A3F2A; }
   .btn[disabled] { opacity: 0.55; cursor: not-allowed; }
   .center { max-width: 640px; }
   .center h1 { font: 800 1.8rem/1.1 var(--display); letter-spacing: -0.02em; }

@@ -40,7 +40,6 @@ export function MoodHeatmap({ todayKey, history, selected, onPick }: Props) {
         {MOOD_SCALE.map((s) => (
           <span key={s.value}><i style={{ background: s.color }} />{s.label}</span>
         ))}
-        <span>Top morning, bottom evening</span>
       </div>
     </div>
   );
