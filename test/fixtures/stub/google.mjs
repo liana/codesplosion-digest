@@ -23,9 +23,11 @@ const authed = (init) => new Headers(init?.headers).get("authorization") === "Be
 
 async function token(_url, init) {
   const body = new URLSearchParams(String(init?.body ?? ""));
-  const known = ["invented-work-refresh-token", "invented-mail-refresh-token"]; // the two accounts in invented-secrets.env
-  if (body.get("grant_type") !== "refresh_token" || !known.includes(body.get("refresh_token"))) return json({ error: "invalid_grant" }, 400);
-  return json({ access_token: "invented-access-token", expires_in: 3600, scope: "https://www.googleapis.com/auth/tasks" });
+  // The two accounts in invented-secrets.env get different access tokens, so a client wired to the wrong account fails the smoke run.
+  const access = { "invented-work-refresh-token": "invented-access-token", "invented-mail-refresh-token": "invented-mail-access-token" };
+  const issued = body.get("grant_type") === "refresh_token" ? access[body.get("refresh_token")] : undefined;
+  if (!issued) return json({ error: "invalid_grant" }, 400);
+  return json({ access_token: issued, expires_in: 3600, scope: "invented" });
 }
 
 async function tasksApi(url, init) {

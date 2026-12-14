@@ -61,7 +61,9 @@ type StoredItem = Pick<ParsedItem, "title" | "summary" | "url" | "publishedAt"> 
 // The inbox messages of one source, as stored items. A message from a skipFrom sender is dropped (that newsletter is read from its feed).
 async function readInbox(source: InboxSource, news: GmailNewsClient, now: Date): Promise<StoredItem[]> {
   const after = new Date(now.getTime() - NEWS.keepDays * DAY_MS);
-  const messages = await news.listLabel({ label: source.label, after, max: NEWS.maxPerSource });
+  // Skipped senders would use up slots, so a source with skipFrom asks for twice as many; storeSource keeps maxPerSource.
+  const max = source.skipFrom?.length ? NEWS.maxPerSource * 2 : NEWS.maxPerSource;
+  const messages = await news.listLabel({ label: source.label, after, max });
   const skip = (source.skipFrom ?? []).map((s) => s.toLowerCase());
   return messages
     .filter((m) => !skip.some((s) => (m.senderName ?? "").toLowerCase().includes(s)))

@@ -324,12 +324,13 @@ test("a message from a skipFrom sender is dropped, matched case-insensitively on
   const { db, cleanup } = await tempDb();
   try {
     stub({ "www.statnews.com": down, "techcrunch.com": down, "rss.beehiiv.com": down });
-    const calls: { label: string }[] = [];
+    const calls: { label: string; max: number }[] = [];
     await refreshNews(db, "HEALTHCARE", NOW, inbox({
       [HC_LABEL]: [msg(1, { senderName: "health tech NERDS", url: "https://mail.example/#all/skip" }), msg(2, { senderName: "Clinic Notes" })],
       [OOP_LABEL]: [msg(3, { senderName: "Health Tech Nerds" })], // OOP has no skipFrom
     }, calls as never));
-    assert.deepEqual(calls.map((c) => c.label).sort(), [HC_LABEL, OOP_LABEL]);
+    // A source with skipFrom asks for twice as many, so skipped mail doesn't crowd out the rest.
+    assert.deepEqual(calls.map((c) => [c.label, c.max]).sort(), [[HC_LABEL, NEWS.maxPerSource * 2], [OOP_LABEL, NEWS.maxPerSource]]);
     const rows = await db.newsItem.findMany({ orderBy: { url: "asc" } });
     assert.deepEqual(rows.map((r) => [r.sourceId, r.sender]), [["healthcare-inbox", "Clinic Notes"], ["healthcare-oop-inbox", "Health Tech Nerds"]]);
   } finally { await cleanup(); }

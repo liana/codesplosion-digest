@@ -2,7 +2,9 @@
 // the app reads only the labels in GMAIL_LABELS (the client label and its sub-labels, and the three newsletter labels):
 // - GET only, Gmail's host only, and a fixed set of paths.
 // - A list call names exactly one label, and that label must be allowed. Gmail ANDs labelIds with any `q`, so a search never widens it.
-// - A single message or thread is returned only when it carries an allowed label.
+// - A single message is returned only when it carries an allowed label and is not in Trash, Spam or Drafts. A thread is
+//   returned with only those messages: a reply that never got the label, or a trashed one, is dropped.
+// - Only known query parameters pass, so options such as includeSpamTrash can't be added.
 import { GMAIL_LABELS, GMAIL_WEB, GOOGLE_API } from "../../config/google.ts";
 import { GoogleSignInNeeded } from "../../contracts/tasks-client.ts";
 import { politeFetch } from "../fetch.ts";
@@ -14,10 +16,20 @@ const ID = "[A-Za-z0-9_-]+";
 const LIST_PATHS = [/^\/messages$/, /^\/threads$/];
 const ITEM_PATHS = [new RegExp(`^/messages/${ID}$`), new RegExp(`^/threads/${ID}$`)];
 const META_PATHS = [/^\/profile$/, /^\/labels$/];
+const PARAMS = { list: ["labelIds", "q", "maxResults", "pageToken"], item: ["format", "metadataHeaders"], meta: [] } as const;
+const EXCLUDED = new Set(["TRASH", "SPAM", "DRAFT"]); // system labels that keep a message out, whatever else it carries
+const CACHE_MS = 10 * 60_000; // labels and the profile address are reread after this, so a rename or a new sign-in takes effect
 
 export type Query = Record<string, string | readonly string[]>;
 type Label = { id: string; name: string };
 type WithLabels = { labelIds?: string[]; messages?: { labelIds?: string[] }[] };
+type Cached<T> = { value: Promise<T>; at: number };
+
+// True when a message may be read: it carries an allowed label and none of the excluded system labels.
+export function readable(labelIds: readonly string[] | undefined, allowed: ReadonlySet<string>): boolean {
+  const ids = labelIds ?? [];
+  return ids.some((id) => allowed.has(id)) && !ids.some((id) => EXCLUDED.has(id));
+}
 
 // The label names the app may read, from the full label list: every GMAIL_LABELS value plus every sub-label of the client label.
 export function allowedLabelNames(all: readonly string[]): Set<string> {
@@ -44,8 +56,23 @@ export interface GmailCore {
   webUrl(id: string): Promise<string>;
 }
 
-export function createGmailCore(deps: { token: TokenProvider; doFetch?: FetchFn }): GmailCore {
-  const { token, doFetch = politeFetch } = deps;
+export function createGmailCore(deps: { token: TokenProvider; doFetch?: FetchFn; now?: () => number }): GmailCore {
+  const { token, doFetch = politeFetch, now = Date.now } = deps;
+
+  // A short-lived cache of one read. A failed read is dropped at once, so the next call tries again.
+  function cached<T>(load: () => Promise<T>): () => Promise<T> {
+    let entry: Cached<T> | undefined;
+    return () => {
+      if (entry && now() - entry.at < CACHE_MS) return entry.value;
+      const value = load();
+      const mine = { value, at: now() };
+      entry = mine;
+      value.catch(() => {
+        if (entry === mine) entry = undefined;
+      });
+      return value;
+    };
+  }
 
   async function request<T>(path: string, query: Query = {}): Promise<T> {
     const url = new URL(`${BASE.href}${path}`);
@@ -71,41 +98,24 @@ export function createGmailCore(deps: { token: TokenProvider; doFetch?: FetchFn 
     }
   }
 
-  let labels: Promise<Label[]> | undefined;
-  const allowedLabels = () => {
-    labels ??= request<{ labels?: Label[] }>("/labels").then(
-      (r) => {
-        const all = r.labels ?? [];
-        const ok = allowedLabelNames(all.map((l) => l.name));
-        return all.filter((l) => ok.has(l.name));
-      },
-      (err) => {
-        labels = undefined;
-        throw err;
-      },
-    );
-    return labels;
-  };
+  const allowedLabels = cached(async () => {
+    const all = (await request<{ labels?: Label[] }>("/labels")).labels ?? [];
+    const ok = allowedLabelNames(all.map((l) => l.name));
+    return all.filter((l) => ok.has(l.name));
+  });
 
-  let email: Promise<string> | undefined;
-  const profileEmail = () => {
-    email ??= request<{ emailAddress?: string }>("/profile").then(
-      (r) => {
-        if (!r.emailAddress) throw new GoogleError("Gmail's profile has no address.");
-        return r.emailAddress;
-      },
-      (err) => {
-        email = undefined;
-        throw err;
-      },
-    );
-    return email;
-  };
+  const profileEmail = cached(async () => {
+    const r = await request<{ emailAddress?: string }>("/profile");
+    if (!r.emailAddress) throw new GoogleError("Gmail's profile has no address.");
+    return r.emailAddress;
+  });
 
   return {
     async get<T>(path: string, query: Query = {}): Promise<T> {
       const kind = kindOf(`${BASE.pathname}${path.split("?")[0]}`);
       if (kind === null || path.includes("?")) throw new GoogleError(`Refusing Gmail call GET ${path}.`);
+      const extra = Object.keys(query).filter((k) => !(PARAMS[kind] as readonly string[]).includes(k));
+      if (extra.length) throw new GoogleError(`Refusing Gmail parameter ${extra.join(", ")}.`);
       const allowed = new Set((await allowedLabels()).map((l) => l.id));
       if (kind === "list") {
         const ids = query.labelIds;
@@ -113,11 +123,15 @@ export function createGmailCore(deps: { token: TokenProvider; doFetch?: FetchFn 
         if (!one || !allowed.has(one)) throw new GoogleError("Refusing a Gmail list outside the app's labels.");
       }
       const body = await request<T & WithLabels>(path, query);
-      if (kind === "item") {
-        const carried = [...(body.labelIds ?? []), ...(body.messages ?? []).flatMap((m) => m.labelIds ?? [])];
-        if (!carried.some((id) => allowed.has(id))) throw new GoogleError("Refusing a Gmail item outside the app's labels.");
+      if (kind !== "item") return body;
+      const outside = () => new GoogleError("Refusing a Gmail item outside the app's labels.");
+      if (path.startsWith("/messages/")) {
+        if (!readable(body.labelIds, allowed)) throw outside();
+        return body;
       }
-      return body;
+      const messages = (body.messages ?? []).filter((m) => readable(m.labelIds, allowed));
+      if (!messages.length) throw outside();
+      return { ...body, messages };
     },
 
     async labelIds(names, opts = {}) {

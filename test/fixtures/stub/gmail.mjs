@@ -13,7 +13,7 @@ export const LABELS = [
 ];
 
 const json = (body, status = 200) => Response.json(body, { status });
-const authed = (init) => new Headers(init?.headers).get("authorization") === "Bearer invented-access-token";
+const authed = (init) => new Headers(init?.headers).get("authorization") === "Bearer invented-mail-access-token"; // the mail account only
 
 async function gmail(url, init) {
   if (!authed(init)) return json({ error: "unauthorized" }, 401);

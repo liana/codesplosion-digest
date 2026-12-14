@@ -1,11 +1,15 @@
 // Slice 4b. The newsletter pages' Gmail read on the shared core: messages under exactly one newsletter label.
 // Metadata only (subject, sender, date, snippet); no message body is ever requested.
 import type { GmailNewsClient, RawMessage } from "../../contracts/gmail-client.ts";
+import { GoogleSignInNeeded } from "../../contracts/tasks-client.ts";
 import { GoogleError } from "./errors.ts";
 import type { GmailCore } from "./gmail.ts";
 
 type Header = { name?: string; value?: string };
 type MessageMeta = { id?: string; internalDate?: string; snippet?: string; payload?: { headers?: Header[] } };
+
+const BATCH = 5; // message reads in flight at once, well inside Gmail's per-user rate
+const SUBJECT_MAX = 300;
 
 const NAMED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
@@ -45,8 +49,9 @@ export function createGmailNewsClient(core: GmailCore): GmailNewsClient {
         q: `after:${Math.floor(after.getTime() / 1000)}`,
         maxResults: String(max),
       });
-      const read = await Promise.all(
-        (list.messages ?? []).map(async ({ id }): Promise<RawMessage | null> => {
+      // One message that can't be read (deleted since the list, trashed, a passing error) is skipped; a sign-in problem stops the read.
+      const readOne = async (id: string): Promise<RawMessage | null> => {
+        try {
           const m = await core.get<MessageMeta>(`/messages/${id}`, { format: "metadata", metadataHeaders: ["Subject", "From", "Date"] });
           const date = receivedAt(m);
           const from = header(m, "From");
@@ -54,15 +59,21 @@ export function createGmailNewsClient(core: GmailCore): GmailNewsClient {
           const sender = parseFrom(from);
           return {
             id,
-            subject: header(m, "Subject").trim(),
+            subject: header(m, "Subject").trim().slice(0, SUBJECT_MAX),
             senderName: sender.name,
             senderEmail: sender.email,
             date: date.toISOString(),
             snippet: decodeEntities(m.snippet ?? "").replace(/\s+/g, " ").trim(),
             url: await core.webUrl(id),
           };
-        }),
-      );
+        } catch (err) {
+          if (err instanceof GoogleSignInNeeded) throw err;
+          return null;
+        }
+      };
+      const ids = (list.messages ?? []).map((m) => m.id);
+      const read: (RawMessage | null)[] = [];
+      for (let i = 0; i < ids.length; i += BATCH) read.push(...(await Promise.all(ids.slice(i, i + BATCH).map(readOne))));
       return read
         .filter((m): m is RawMessage => m !== null)
         .sort((a, b) => b.date.localeCompare(a.date))

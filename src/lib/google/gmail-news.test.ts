@@ -74,3 +74,42 @@ test("parseFrom and decodeEntities", () => {
   assert.deepEqual(parseFrom("<a@x.example>"), { name: null, email: "a@x.example" });
   assert.equal(decodeEntities("&amp;lt; &#x41; &unknown;"), "&lt; A &unknown;");
 });
+
+test("a message deleted or trashed since the list is skipped, and the rest still come back", async () => {
+  const { client } = setup(
+    { ok: meta("ok", "1000", "A <a@x.example>"), trashed: meta("trashed", "2000", "A <a@x.example>", { labelIds: ["L_HC", "TRASH"] }) },
+    ["ok", "gone", "trashed"],
+  );
+  const got = await client.listLabel({ label: "Newsletters/Healthcare News", after: new Date(0), max: 10 });
+  assert.deepEqual(got.map((m) => m.id), ["ok"]);
+});
+
+test("message reads run at most five at a time", async () => {
+  let inFlight = 0;
+  let peak = 0;
+  const ids = Array.from({ length: 12 }, (_, i) => `m${i}`);
+  const core = createGmailCore({
+    token: { get: async () => "invented-access", invalidate: () => undefined },
+    doFetch: async (url) => {
+      const u = new URL(url);
+      if (u.pathname.endsWith("/labels")) return Response.json({ labels: LABELS });
+      if (u.pathname.endsWith("/profile")) return Response.json({ emailAddress: "someone@example.com" });
+      if (u.pathname.endsWith("/messages")) return Response.json({ messages: ids.map((id) => ({ id })) });
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 2));
+      inFlight--;
+      return Response.json(meta(u.pathname.split("/").pop()!, "1000", "A <a@x.example>"));
+    },
+  });
+  const got = await createGmailNewsClient(core).listLabel({ label: "Newsletters/Healthcare News", after: new Date(0), max: 12 });
+  assert.equal(got.length, 12);
+  assert.ok(peak <= 5, `peak ${peak}`);
+});
+
+test("a subject is cut at 300 characters", async () => {
+  const long = "S".repeat(400);
+  const { client } = setup({ a: meta("a", "1000", "A <a@x.example>", { payload: { headers: [{ name: "Subject", value: long }, { name: "From", value: "A <a@x.example>" }] } }) });
+  const [m] = await client.listLabel({ label: "Newsletters/Healthcare News", after: new Date(0), max: 1 });
+  assert.equal(m.subject.length, 300);
+});
