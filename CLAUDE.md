@@ -3,7 +3,7 @@
 Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over a day itinerary: meeting dossiers and shutdown in time order, beside an all-day column (top priority, Google Tasks, pulse for Anthropic, Claude Code context and GitHub). Three newsletter pages: AI, Healthcare and Home & Design.
 
 ## Status
-Steps 0 to 4 done: workspace, PRD Modules A to D (locked Dec 10), access checks, the tech stack and AI guidelines docs, and the schema, contracts and README (Dec 13). Slice 1 done Dec 13: shell, context banner, and the Today itinerary on invented data (PRD and build plan amended Dec 13). Now: wave 1 (decided Dec 13), four streams in parallel: slice 2 (Google Tasks and Shutdown), 5 (Pulse), 4a (feed newsletters) and 3a (AI gateway, evals, Notion reads). Wave 2, after slice 2 merges: 3b (dossiers) and 4b (inbox newsletters). The current state and open loops are in `private/session_handoff.md`.
+Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec 13): 1 (shell, banner, mood), 2 (Google Tasks and Shutdown), 3a and 3b (AI gateway, live dossiers and briefs, tomorrow's priority), 4a and 4b (newsletters from feeds and the Gmail labels) and 5 (Pulse). Next: the remaining build-plan checks, a cleanup pass, and moving the workspace to the personal machine. The current state and open loops are in `private/session_handoff.md`.
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
