@@ -87,7 +87,8 @@ test("subject pages are those under the company edited in the last 60 days, newe
 
 test("a page's blocks become plain text, nested items and later pages included, with images and child pages left out", () =>
   withToken(async () => {
-    const text = await readPageText("sub-intake", stub().fetcher);
+    const { text, truncated } = await readPageText("sub-intake", stub().fetcher);
+    assert.equal(truncated, false);
     assert.equal(
       text,
       [
@@ -161,7 +162,7 @@ test("domain match: subdomains of an override match, and an override naming a mi
   assert.equal(matchCompany(companies, ["a@acme.example"], { "acme.example": "No Such Company" })?.id, "4");
 });
 
-test("domain match: by name against any label, ignoring case, punctuation and a country suffix", () => {
+test("domain match: by name against the registrable label, ignoring case, punctuation and a country suffix", () => {
   assert.equal(matchCompany(companies, ["a@Fernhill-Dental.example"])?.id, "1");
   assert.equal(matchCompany(companies, ["a@mail.marlowrobotics.co.uk"])?.id, "2");
   assert.equal(matchCompany(companies, ["a@nobody.example"]), null);
@@ -195,4 +196,90 @@ test("the override file: missing is empty, domains are lower-cased, a bad file i
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ── Review fixes (slice 3a) ────────────────────────────────
+
+const page = (id: string, title: string, parent: Record<string, unknown>) => ({
+  object: "page", id, url: `https://www.notion.so/${id}`, last_edited_time: "2026-12-01T10:00:00.000Z", archived: false, parent,
+  properties: { title: { id: "title", type: "title", title: [{ plain_text: title }] } },
+});
+const topRoot = page("root0001", "Codesplosion", { type: "workspace", workspace: true });
+const paragraph = (id: string, text: string) => ({ object: "block", id, type: "paragraph", has_children: false, paragraph: { rich_text: [{ plain_text: text }] } });
+const list = (results: unknown[], next: string | null) => reply(JSON.stringify({ object: "list", results, has_more: next !== null, next_cursor: next }));
+
+test("search stops after 20 pages of results even when Notion keeps sending new cursors", () =>
+  withToken(async () => {
+    let calls = 0;
+    const tree = await loadNotionTree(async () => list([topRoot], `cursor-${++calls}`));
+    assert.equal(calls, 20);
+    assert.equal(tree.root.id, "root0001");
+  }));
+
+test("search stops when a cursor repeats", () =>
+  withToken(async () => {
+    let calls = 0;
+    await loadNotionTree(async () => {
+      calls++;
+      return list([topRoot], "same-cursor");
+    });
+    assert.equal(calls, 2);
+  }));
+
+test("blocks: a repeated cursor stops the read and marks the page truncated", () =>
+  withToken(async () => {
+    let calls = 0;
+    const result = await readPageText("p", async () => list([paragraph(`b${++calls}`, "Line")], "same-cursor"));
+    assert.equal(calls, 2);
+    assert.deepEqual(result, { text: "Line\nLine", truncated: true });
+  }));
+
+test("blocks: has_more with no results stops the read and marks the page truncated", () =>
+  withToken(async () => {
+    let calls = 0;
+    const result = await readPageText("p", async () => list([], `cursor-${++calls}`));
+    assert.equal(calls, 1);
+    assert.deepEqual(result, { text: "", truncated: true });
+  }));
+
+test("blocks: the 500-block cap still holds, and a cut page is marked truncated", () =>
+  withToken(async () => {
+    let calls = 0;
+    const result = await readPageText("p", async () => {
+      calls++;
+      return list(Array.from({ length: 100 }, (_, i) => paragraph(`b${calls}-${i}`, `Line ${calls}-${i}`)), `cursor-${calls}`);
+    });
+    assert.equal(result.text.split("\n").length, 500);
+    assert.equal(result.truncated, true);
+    assert.equal(calls, 6);
+  }));
+
+test("readSubjectTexts passes the truncated flag through", () =>
+  withToken(async () => {
+    const { fetcher } = stub();
+    const texts = await readSubjectTexts(await loadNotionTree(fetcher), "co-fernhill", now, fetcher);
+    assert.ok(texts.every((t) => t.truncated === false));
+  }));
+
+test("root: a Codesplosion page that isn't at the top of the workspace doesn't count", () =>
+  withToken(async () => {
+    const nested = page("fake-root", "Codesplosion", { type: "page_id", page_id: "someone-elses-page" });
+    await assert.rejects(loadNotionTree(async () => list([nested], null)), (e: Error) => e instanceof NotionError && /no page called Codesplosion/.test(e.message));
+  }));
+
+test("root: two top-level Codesplosion pages are a plain error", () =>
+  withToken(async () => {
+    const second = page("root0002", "Codesplosion", { type: "workspace", workspace: true });
+    await assert.rejects(loadNotionTree(async () => list([topRoot, second], null)), (e: Error) => e instanceof NotionError && /more than one/.test(e.message));
+  }));
+
+test("domain match: only the registrable label counts, never a subdomain label", () => {
+  const mail: NotionCompany = { id: "m", name: "Mail", notionUrl: "https://www.notion.so/m", stage: "CONTRACT" };
+  assert.equal(matchCompany([...companies, mail], ["a@mail.acme.example"])?.id, "4", "acme, not Mail");
+  assert.equal(matchCompany([mail], ["a@mail.acme.example"]), null);
+  assert.equal(matchCompany(companies, ["a@fernhilldental.attacker.example"]), null);
+  assert.equal(matchCompany(companies, ["a@fernhilldental.example"])?.id, "1");
+  assert.equal(matchCompany(companies, ["a@app.fernhilldental.example"])?.id, "1");
+  assert.equal(matchCompany(companies, ["a@fernhilldental.com.au", "b@fernhilldental.co.jp"])?.id, "1");
+  assert.equal(matchCompany(companies, ["a@fernhilldental.co.example"]), null, "co is a suffix only under a country code");
 });

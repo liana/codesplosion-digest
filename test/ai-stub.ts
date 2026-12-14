@@ -1,5 +1,5 @@
-// Helpers for the gateway tests and the offline eval: a scripted AiClient that never touches the network.
-import type { AiClient, AiRequest, AiResponse } from "./gateway.ts";
+// Helpers for the gateway tests: a scripted AiClient that never touches the network. Lives under test/ so no production module can pick it up.
+import type { AiClient, AiRequest, AiResponse } from "../src/lib/ai/gateway.ts";
 
 export type Scripted = Partial<AiResponse> | Error;
 

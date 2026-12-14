@@ -27,10 +27,19 @@ export type SessionSummary = {
 
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
 
-// The last segment of the decoded directory name: "-Users-me-work-digest" is "digest".
+// Fallback when a line has no cwd: the last segment of the encoded directory name ("-Users-me-work-digest" is "digest").
 export function projectLabel(dirName: string): string {
   const parts = dirName.split("-").filter(Boolean);
   return parts.length ? parts[parts.length - 1] : dirName;
+}
+
+// The session's own folder name, from the working-directory path Claude Code records on each line (metadata, not content).
+// The encoded directory name can't tell a hyphen from a slash, so "daily-digest" would otherwise read as "digest".
+// Only the last path segment is kept; the full path is never returned.
+function folderName(cwd: unknown): string | null {
+  if (typeof cwd !== "string" || !cwd.startsWith("/")) return null;
+  const name = cwd.replace(/\/+$/, "").split("/").pop();
+  return name ? name : null;
 }
 
 // One log line to the few numbers we keep. null: not an assistant entry with usage (a normal line). "bad": malformed.
@@ -42,7 +51,7 @@ export function extractUsage(line: string, fallbackSessionId: string, project: s
   } catch {
     return "bad"; // the parser's message can quote the line, so it is never read
   }
-  const entry = parsed as { type?: unknown; timestamp?: unknown; sessionId?: unknown; requestId?: unknown; message?: { id?: unknown; usage?: Record<string, unknown> } } | null;
+  const entry = parsed as { type?: unknown; timestamp?: unknown; sessionId?: unknown; requestId?: unknown; cwd?: unknown; message?: { id?: unknown; usage?: Record<string, unknown> } } | null;
   const usage = entry?.message?.usage;
   if (!entry || entry.type !== "assistant" || !usage || typeof usage !== "object") return null;
   const at = typeof entry.timestamp === "string" ? new Date(entry.timestamp) : null;
@@ -55,7 +64,7 @@ export function extractUsage(line: string, fallbackSessionId: string, project: s
   return {
     dedupeKey: messageId || requestId ? `${messageId ?? ""}|${requestId ?? ""}` : null,
     sessionId: typeof entry.sessionId === "string" ? entry.sessionId : fallbackSessionId,
-    project,
+    project: folderName(entry.cwd) ?? project,
     day: dayKey(at),
     context: input + created + read,
     billed: input + created + num(usage.output_tokens),

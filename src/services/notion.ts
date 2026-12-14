@@ -24,7 +24,7 @@ export class NotionError extends Error {
   }
 }
 
-export type NotionPage = { id: string; title: string; url: string; editedAt: string; parentId: string | null };
+export type NotionPage = { id: string; title: string; url: string; editedAt: string; parentId: string | null; atWorkspaceTop: boolean };
 export type NotionCompany = Pick<z.infer<typeof CompanySchema>, "name" | "notionUrl" | "stage"> & { id: string };
 export type NotionTree = { root: NotionPage; companies: NotionCompany[]; pagesByParent: Map<string, NotionPage[]> };
 
@@ -75,14 +75,19 @@ function toPage(raw: unknown): NotionPage | null {
     url: p.url,
     editedAt: p.last_edited_time,
     parentId: p.parent.type === "page_id" ? (p.parent.page_id ?? null) : null,
+    atWorkspaceTop: p.parent.type === "workspace",
   };
 }
 
-// Every page the connection can see, newest edit first.
+const MAX_SEARCH_PAGES = 20; // 2,000 pages; a cursor that never ends can't turn into an unbounded run of requests
+
+// Every page the connection can see, newest edit first. Stops after MAX_SEARCH_PAGES or when a cursor repeats.
 async function searchPages(fetcher: Fetcher): Promise<NotionPage[]> {
   const pages: NotionPage[] = [];
+  const ids = new Set<string>();
+  const cursors = new Set<string>();
   let cursor: string | null = null;
-  do {
+  for (let request = 0; request < MAX_SEARCH_PAGES; request++) {
     const body = {
       filter: { property: "object", value: "page" },
       sort: { direction: "descending", timestamp: "last_edited_time" },
@@ -93,10 +98,14 @@ async function searchPages(fetcher: Fetcher): Promise<NotionPage[]> {
     if (!parsed.success) throw new NotionError("Notion sent a reply the app couldn't read.");
     for (const raw of parsed.data.results) {
       const page = toPage(raw);
-      if (page) pages.push(page);
+      if (!page || ids.has(page.id)) continue; // pagination can repeat a page
+      ids.add(page.id);
+      pages.push(page);
     }
     cursor = parsed.data.has_more ? parsed.data.next_cursor : null;
-  } while (cursor);
+    if (!cursor || cursors.has(cursor)) break;
+    cursors.add(cursor);
+  }
   return pages;
 }
 
@@ -104,8 +113,11 @@ async function searchPages(fetcher: Fetcher): Promise<NotionPage[]> {
 // title of a company's parent. Everything else is ignored.
 export async function loadNotionTree(fetcher: Fetcher = politeFetch): Promise<NotionTree> {
   const pages = await searchPages(fetcher);
-  const root = pages.find((p) => p.title === NOTION.root);
-  if (!root) throw new NotionError(`Notion has no page called ${NOTION.root} shared with the connection.`);
+  // Exactly one top-level page with the root's title, so a shared page elsewhere can't stand in for it.
+  const roots = pages.filter((p) => p.title === NOTION.root && p.atWorkspaceTop);
+  if (roots.length === 0) throw new NotionError(`Notion has no page called ${NOTION.root} at the top of the workspace shared with the connection.`);
+  if (roots.length > 1) throw new NotionError(`Notion has more than one top-level page called ${NOTION.root}. Rename or unshare the extra ones.`);
+  const root = roots[0];
   const pagesByParent = new Map<string, NotionPage[]>();
   for (const page of pages) {
     if (!page.parentId) continue;
@@ -144,38 +156,53 @@ function blockText(block: z.infer<typeof Block>): string | null {
   return text.trim() ? text : null;
 }
 
-// One page's text, one block per line.
-export async function readPageText(pageId: string, fetcher: Fetcher = politeFetch): Promise<string> {
+// One page's text, one block per line. `truncated` is true when the text may be incomplete: the page passed MAX_BLOCKS,
+// a cursor repeated, or Notion said there was more but sent nothing. Input is never silently truncated, so callers see it.
+export type PageText = { text: string; truncated: boolean };
+
+export async function readPageText(pageId: string, fetcher: Fetcher = politeFetch): Promise<PageText> {
   const lines: string[] = [];
   let seen = 0;
+  let truncated = false;
   async function walk(blockId: string, depth: number): Promise<void> {
+    const cursors = new Set<string>();
     let cursor: string | null = null;
     do {
       const query = new URLSearchParams({ page_size: "100", ...(cursor ? { start_cursor: cursor } : {}) });
       const parsed = BlocksResponse.safeParse(await call(fetcher, `${NOTION.api}/blocks/${blockId}/children?${query}`));
       if (!parsed.success) throw new NotionError("Notion sent a reply the app couldn't read.");
       for (const block of parsed.data.results) {
-        if (++seen > MAX_BLOCKS) return;
+        if (++seen > MAX_BLOCKS) {
+          truncated = true;
+          return;
+        }
         const text = blockText(block);
         if (text) lines.push(text);
         if (block.has_children && block.type !== "child_page" && block.type !== "child_database" && depth < MAX_DEPTH) await walk(block.id, depth + 1);
+        if (truncated) return;
       }
       cursor = parsed.data.has_more ? parsed.data.next_cursor : null;
-    } while (cursor && seen <= MAX_BLOCKS);
+      if (cursor && (cursors.has(cursor) || parsed.data.results.length === 0)) {
+        truncated = true;
+        return;
+      }
+      if (cursor) cursors.add(cursor);
+    } while (cursor);
   }
   await walk(pageId, 0);
-  return lines.join("\n");
+  return { text: lines.join("\n"), truncated };
 }
 
-export type SubjectText = { sourceId: `page:${string}`; title: string; url: string; editedAt: string; text: string };
+// `truncated` carries readPageText's flag, so the brief's caller knows this page's text isn't complete.
+export type SubjectText = { sourceId: `page:${string}`; title: string; url: string; editedAt: string; text: string; truncated: boolean };
 
 // The brief's Notion input: each recent subject page of the company, as plain text. Blocks are read one request at a time,
 // which keeps well under Notion's rate limit; empty pages are left out.
 export async function readSubjectTexts(tree: NotionTree, companyId: string, now: Date, fetcher: Fetcher = politeFetch): Promise<SubjectText[]> {
   const out: SubjectText[] = [];
   for (const page of recentSubjectPages(tree, companyId, now)) {
-    const text = await readPageText(page.id, fetcher);
-    if (text) out.push({ sourceId: `page:${page.id}`, title: page.title, url: page.url, editedAt: page.editedAt, text });
+    const { text, truncated } = await readPageText(page.id, fetcher);
+    if (text) out.push({ sourceId: `page:${page.id}`, title: page.title, url: page.url, editedAt: page.editedAt, text, truncated });
   }
   return out;
 }
@@ -198,15 +225,19 @@ export function loadDomainOverrides(file: string = path.join(process.cwd(), COMP
 
 const emailDomain = (email: string) => email.slice(email.lastIndexOf("@") + 1).trim().toLowerCase();
 const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu"]);
+// Second-level labels that form a two-level public suffix under a country code: co.uk, com.au, co.jp, ne.jp.
+const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
 const isPersonal = (domain: string) => (PERSONAL_DOMAINS as readonly string[]).includes(domain);
 
-// The name labels of a domain: "mail.acme-health.co.uk" gives ["mail", "acme-health"].
-function nameLabels(domain: string): string[] {
-  const labels = domain.split(".");
-  labels.pop();
-  if (labels.length > 1 && SECOND_LEVEL.has(labels[labels.length - 1])) labels.pop();
-  return labels;
+// The registrable label of a domain, the one just before its public suffix: "mail.acme-health.co.uk" gives "acme-health".
+// Only this label names the owner; subdomain labels are whatever the owner chose, so "fernhilldental.attacker.example"
+// belongs to "attacker".
+function registrableLabel(domain: string): string | null {
+  const labels = domain.split(".").filter(Boolean);
+  if (labels.length < 2) return null;
+  const tld = labels.pop() as string;
+  if (tld.length === 2 && labels.length > 1 && SECOND_LEVEL.has(labels[labels.length - 1])) labels.pop();
+  return labels[labels.length - 1];
 }
 
 // The company for a meeting's attendees: the override file first, then a name match against the domain, and never a
@@ -217,8 +248,8 @@ export function matchCompany(companies: NotionCompany[], attendeeEmails: string[
     const override = Object.entries(overrides).find(([d]) => domain === d || domain.endsWith(`.${d}`));
     const overridden = override && byPreference.find((c) => c.name === override[1]);
     if (overridden) return overridden;
-    const labels = nameLabels(domain).map(squash);
-    const named = byPreference.find((c) => squash(c.name) !== "" && labels.includes(squash(c.name)));
+    const label = registrableLabel(domain);
+    const named = label === null ? undefined : byPreference.find((c) => squash(c.name) !== "" && squash(c.name) === squash(label));
     if (named) return named;
   }
   return null;

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
-import { AI_TASKS, TIERS } from "../src/config/models.ts";
+import { AI_CALL, AI_TASKS, TIERS } from "../src/config/models.ts";
 import { SourceId } from "../src/contracts/ai.ts";
 import { runBrief } from "../src/lib/ai/brief.ts";
 import { runPriority } from "../src/lib/ai/priority.ts";
@@ -110,27 +110,60 @@ export function summarize(task: "brief" | "priority", records: CallRecord[]): Ta
 
 // ── Runner ─────────────────────────────────────────────────
 
-export class EvalAborted extends Error {}
+export type Spend = { microUsd: number; capMicroUsd: number; calls: number };
 
-export type Spend = { microUsd: number; capMicroUsd: number };
+// A run that stopped early. It carries what was spent and how many calls were made, for the DECISIONS.md line.
+export class EvalAborted extends Error {
+  readonly spentMicroUsd: number;
+  readonly calls: number;
+  constructor(message: string, spend: Spend) {
+    super(message);
+    this.spentMicroUsd = spend.microUsd;
+    this.calls = spend.calls;
+  }
+}
+
+export const DEFAULT_MAX_USD = 0.75;
+
+// --max-usd <dollars>: a positive number, or the default when the flag is absent.
+export function parseMaxUsd(args: string[]): number {
+  const at = args.indexOf("--max-usd");
+  if (at === -1) return DEFAULT_MAX_USD;
+  const raw = args[at + 1];
+  const value = Number(raw);
+  if (raw === undefined || raw.trim() === "" || !Number.isFinite(value) || value <= 0) throw new Error("--max-usd takes a dollar amount above 0, such as --max-usd 0.75.");
+  return value;
+}
+
+export function formatAbort(err: EvalAborted, date: string): string {
+  return `### Eval run ${date}\n\nAborted at $${(err.spentMicroUsd / 1e6).toFixed(4)} after ${err.calls} calls: ${err.message}`;
+}
 
 async function row(db: Db, id: string) {
   return db.aiCall.findUniqueOrThrow({ where: { id } });
 }
 
-function guard(spend: Spend, outcome: string, costMicroUsd: number): void {
+// Before each call: stop if its worst case would take the run past the cap, so the cap is never passed.
+function beforeCall(spend: Spend, tier: AppTier, inputChars: number, maxTokens: number): void {
+  if (spend.microUsd + worstCaseMicroUsd(tier, inputChars, maxTokens) > spend.capMicroUsd) {
+    throw new EvalAborted(`Stopped: the next call's worst case would pass the eval cap of $${(spend.capMicroUsd / 1e6).toFixed(2)}.`, spend);
+  }
+}
+
+function afterCall(spend: Spend, outcome: string, costMicroUsd: number): void {
   spend.microUsd += costMicroUsd;
-  if (outcome === "AUTH_ERROR") throw new EvalAborted("The Anthropic API key is missing or invalid. Run npm run setup:secrets.");
-  if (outcome === "BUDGET_REFUSED") throw new EvalAborted("The gateway refused a call on budget.");
-  if (spend.microUsd > spend.capMicroUsd) throw new EvalAborted(`Stopped: spend passed the eval cap of $${(spend.capMicroUsd / 1e6).toFixed(2)}.`);
+  spend.calls++;
+  if (outcome === "AUTH_ERROR") throw new EvalAborted("The Anthropic API key is missing or invalid. Run npm run setup:secrets.", spend);
+  if (outcome === "BUDGET_REFUSED") throw new EvalAborted("The gateway refused a call on budget.", spend);
 }
 
 export async function evalBriefs(db: Db, now: Date, fixtures: BriefFixture[], tier: AppTier, spend: Spend, client?: AiClient): Promise<CallRecord[]> {
   const records: CallRecord[] = [];
   for (const f of fixtures) {
+    beforeCall(spend, tier, BRIEF_SYSTEM.length + renderBriefInput(briefInput(f)).length, AI_TASKS.DOSSIER_BRIEF.maxTokens);
     const result = await runBrief(db, now, briefInput(f), { tier, client });
     const r = await row(db, result.aiCallId);
-    guard(spend, r.outcome, r.costMicroUsd);
+    afterCall(spend, r.outcome, r.costMicroUsd);
     records.push({
       fixtureId: f.id,
       outcome: r.outcome,
@@ -147,9 +180,10 @@ export async function evalBriefs(db: Db, now: Date, fixtures: BriefFixture[], ti
 export async function evalPriorities(db: Db, now: Date, fixtures: PriorityFixture[], tier: AppTier, spend: Spend, client?: AiClient): Promise<CallRecord[]> {
   const records: CallRecord[] = [];
   for (const f of fixtures) {
+    beforeCall(spend, tier, PRIORITY_SYSTEM.length + renderPriorityInput(priorityInput(f)).length, AI_TASKS.TOMORROW_PRIORITY.maxTokens);
     const result = await runPriority(db, now, priorityInput(f), { tier, client });
     const r = await row(db, result.aiCallId);
-    guard(spend, r.outcome, r.costMicroUsd);
+    afterCall(spend, r.outcome, r.costMicroUsd);
     const agrees = result.ok && result.data.citations.some((c) => f.expected.some((e) => e.kind === c.kind && e.id === c.id));
     records.push({ fixtureId: f.id, outcome: r.outcome, parsed: PARSED.has(r.outcome), returned: 0, kept: 0, agreement: agrees ? 1 : 0, costMicroUsd: r.costMicroUsd });
   }
@@ -166,7 +200,7 @@ export type Report = {
 
 // Fast first. A task runs on balanced only when fast missed its bar.
 export async function runEval(db: Db, now: Date, fixtures: Fixtures, opts: { client?: AiClient; capMicroUsd: number }): Promise<Report> {
-  const spend: Spend = { microUsd: 0, capMicroUsd: opts.capMicroUsd };
+  const spend: Spend = { microUsd: 0, capMicroUsd: opts.capMicroUsd, calls: 0 };
   const report: Report = { brief: [], priority: [], recommended: { brief: null, priority: null }, spentMicroUsd: 0 };
   for (const [task, run] of [
     ["brief", (tier: AppTier) => evalBriefs(db, now, fixtures.briefs, tier, spend, opts.client)],
@@ -211,7 +245,8 @@ export function plan(fixtures: Fixtures): Plan {
 
 // ── Offline client: exercises the plumbing and the scoring with no API ──
 
-// Quotes the first real line of the first two sources, and cites the first task and meeting. It knows nothing about the
+// Quotes the first real line long enough for the quote check from each of the first two sources, and cites the first task
+// and meeting. It knows nothing about the
 // expected answers, so it shows the pipeline works, not that a model is any good.
 export function offlineClient(): AiClient {
   return {
@@ -222,7 +257,8 @@ export function offlineClient(): AiClient {
         const sources = [...request.user.matchAll(/<source id="([^"]+)">\n([\s\S]*?)\n<\/source>/g)];
         output = {
           statements: sources.slice(0, 2).map(([, id, body]) => {
-            const line = body.split("\n").map((l) => l.trim()).find((l) => l && !/^(From|Date|Subject):/.test(l)) ?? body.trim();
+            const long = (l: string) => l.length >= AI_CALL.minQuoteChars && l.split(" ").length >= AI_CALL.minQuoteWords;
+            const line = body.split("\n").map((l) => l.trim()).find((l) => long(l) && !/^(From|Date|Subject):/.test(l)) ?? body.trim();
             const quote = line.length > 60 ? line.slice(0, line.lastIndexOf(" ", 60)) : line;
             return { text: `Offline stub: ${quote}`.slice(0, 280), quote, sourceId: id };
           }),
