@@ -113,6 +113,11 @@ model Dossier {
   title           String
   startsAt        DateTime
   factsReadyAt    DateTime? // KPI: ready by the meeting start
+  // The last refresh's brief outcome for this meeting, so a page load shows it without rereading anything (review fix, Dec 13).
+  briefState      String? // "ready" | "empty" | "failed" | "budget"; null until the first refresh
+  brief           Brief?    @relation(fields: [briefId], references: [id])
+  briefId         String? // the brief shown when briefState is "ready"; a reused brief is shared by every meeting it fits
+  truncatedPages  Json? // [{ title, url }]: sources the brief read only the start of
 
   @@unique([calendarEventId, date])
 }
@@ -127,6 +132,7 @@ model Brief {
   aiCall          AiCall   @relation(fields: [aiCallId], references: [id])
   aiCallId        String   @unique
   createdAt       DateTime @default(now())
+  dossiers        Dossier[]
 
   @@index([calendarEventId, date])
 }
