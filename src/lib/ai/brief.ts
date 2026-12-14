@@ -2,13 +2,13 @@
 import { BriefOutput, type BriefStatement } from "../../contracts/ai.ts";
 import { callAi, type AiClient, type AppTier, type CallResult } from "./gateway.ts";
 import { quoteCheck } from "./quote-check.ts";
-import { BRIEF_PROMPT_VERSION, BRIEF_SYSTEM, renderBriefInput, type BriefInput } from "./prompts/brief.ts";
+import { BRIEF_PROMPT_VERSION, BRIEF_SYSTEM, renderBriefInput, sourceAsSent, type BriefInput } from "./prompts/brief.ts";
 import type { Db } from "../db.ts";
 
 export type BriefRun = { statements: BriefStatement[]; returned: number };
 
 export function runBrief(db: Db, now: Date, input: BriefInput, opts: { client?: AiClient; tier?: AppTier } = {}): Promise<CallResult<BriefRun>> {
-  const sources = new Map(input.sources.map((s) => [s.id as string, s.text]));
+  const sources = new Map(input.sources.map((s) => [s.id as string, sourceAsSent(s.text)])); // the text the model saw
   return callAi({
     db,
     now,

@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tempDb } from "../test/db.ts";
 import { TIERS } from "../src/config/models.ts";
-import type { AiClient, AiRequest } from "../src/lib/ai/gateway.ts";
+import { AuthFailure, type AiClient, type AiRequest } from "../src/lib/ai/gateway.ts";
 import { renderPriorityInput } from "../src/lib/ai/prompts/priority.ts";
-import { briefAgreement, EvalAborted, formatReport, loadFixtures, offlineClient, plan, runEval, summarize, type BriefFixture, type CallRecord, type Fixtures } from "./eval-lib.ts";
+import { briefAgreement, DEFAULT_MAX_USD, EvalAborted, formatAbort, formatReport, parseMaxUsd, loadFixtures, offlineClient, plan, runEval, summarize, type BriefFixture, type CallRecord, type Fixtures } from "./eval-lib.ts";
 
 const fixtures = loadFixtures();
 const now = new Date(2026, 11, 10, 9, 0);
@@ -32,6 +32,17 @@ test("fixtures are invented: no real-looking domains and no employer names", () 
   assert.equal(/amazon|aws/i.test(blob), false);
 });
 
+// The first sentence in the fixture's sources that contains `needle`.
+function sentenceWith(f: BriefFixture, needle: string): { sentence: string; sourceId: string } {
+  for (const source of f.sources) {
+    for (const line of source.text.split("\n").filter((l) => !/^(From|Date|Subject):/.test(l))) {
+      const sentence = line.split(/(?<=[.!?])\s+/).find((x) => x.toLowerCase().includes(needle.toLowerCase()));
+      if (sentence) return { sentence: sentence.trim(), sourceId: source.id };
+    }
+  }
+  throw new Error(`${f.id}: no sentence with ${needle}`);
+}
+
 // A client that reads the expected answers: what a model that gets everything right would send.
 function oracle(overrides: { brief?: (f: BriefFixture, r: AiRequest) => unknown; model?: string } = {}): AiClient {
   return {
@@ -41,9 +52,10 @@ function oracle(overrides: { brief?: (f: BriefFixture, r: AiRequest) => unknown;
       let output: unknown;
       if (brief) {
         output = overrides.brief?.(brief, request) ?? {
+          // Each expected fact, stated as the source sentence that holds it, quoted in full.
           statements: [...brief.expected, ...brief.expected].slice(0, Math.max(2, brief.expected.length)).map((e) => {
-            const body = brief.sources[0].text.split("\n").map((l) => l.trim()).find((l) => l && !/^(From|Date|Subject):/.test(l)) as string;
-            return { text: e.anyOf[0], quote: body.slice(0, 40), sourceId: brief.sources[0].id };
+            const { sentence, sourceId } = sentenceWith(brief, e.anyOf[0]);
+            return { text: sentence.slice(0, 280), quote: sentence, sourceId };
           }),
         };
       } else {
@@ -159,4 +171,46 @@ test("the plan counts calls and prices the worst case at config prices", () => {
   assert.deepEqual([p.briefCalls, p.priorityCalls, p.fastCalls, p.worstCaseCalls], [10, 8, 18, 36]);
   assert.ok(p.worstCaseFastMicroUsd > 0 && p.worstCaseTotalMicroUsd > p.worstCaseFastMicroUsd);
   assert.ok(p.worstCaseTotalMicroUsd < 1_500_000, "a full run stays under the weekly budget");
+});
+
+// ── Review fixes (slice 3a) ────────────────────────────────
+
+test("the cap is checked against the next call's worst case before the call is made", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    let calls = 0;
+    const counting: AiClient = { async send(r) { calls++; return offlineClient().send(r); } };
+    await assert.rejects(runEval(db, now, fixtures, { client: counting, capMicroUsd: 1 }), (e: unknown) => e instanceof EvalAborted && e.calls === 0 && /worst case/.test(e.message));
+    assert.equal(calls, 0);
+    assert.equal(await db.aiCall.count(), 0);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("a run that stops early reports what it spent and how many calls it made, as one DECISIONS.md line", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    let calls = 0;
+    const flaky: AiClient = {
+      async send(r) {
+        if (++calls === 3) throw new AuthFailure("x");
+        return { ...(await offlineClient().send(r)), inputTokens: 1_000, outputTokens: 100 }; // 150 micro-dollars on fast
+      },
+    };
+    const err = await runEval(db, now, fixtures, { client: flaky, capMicroUsd: 1e9 }).then(() => null, (e: unknown) => e);
+    assert.ok(err instanceof EvalAborted);
+    assert.deepEqual([err.calls, err.spentMicroUsd], [3, 300]);
+    assert.equal(formatAbort(err, "2026-12-13"), "### Eval run 2026-12-13\n\nAborted at $0.0003 after 3 calls: The Anthropic API key is missing or invalid. Run npm run setup:secrets.");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("--max-usd: absent is the default, a positive number is taken, and 0, negatives, non-numbers and a missing value are rejected", () => {
+  assert.equal(parseMaxUsd(["--yes"]), DEFAULT_MAX_USD);
+  assert.equal(parseMaxUsd(["--yes", "--max-usd", "0.4"]), 0.4);
+  for (const bad of [["--max-usd", "0"], ["--max-usd", "-1"], ["--max-usd", "abc"], ["--max-usd", ""], ["--max-usd"], ["--max-usd", "Infinity"]]) {
+    assert.throws(() => parseMaxUsd(bad), /above 0/, bad.join(" "));
+  }
 });

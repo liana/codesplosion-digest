@@ -120,3 +120,16 @@ test("symlinked logs are skipped, and oversized lines are counted as skipped", a
     fs.rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test("the project label is the session's own folder name, so a hyphenated folder keeps its hyphen", () => {
+  const line = (cwd?: string) => JSON.stringify({ type: "assistant", timestamp: "2026-12-10T15:00:00Z", sessionId: "s1", ...(cwd ? { cwd } : {}), message: { usage: { input_tokens: 10, output_tokens: 5 } } });
+  const withCwd = extractUsage(line("/Users/example/Claude/daily-digest"), "s1", "digest");
+  assert.ok(withCwd && withCwd !== "bad");
+  assert.equal(withCwd.project, "daily-digest");
+  const without = extractUsage(line(), "s1", "digest");
+  assert.ok(without && without !== "bad");
+  assert.equal(without.project, "digest"); // falls back to the directory label
+  const relative = extractUsage(line("not/absolute"), "s1", "digest");
+  assert.ok(relative && relative !== "bad");
+  assert.equal(relative.project, "digest");
+});

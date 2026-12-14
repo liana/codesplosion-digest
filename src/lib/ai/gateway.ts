@@ -35,8 +35,17 @@ export type AiClient = { send(request: AiRequest): Promise<AiResponse> };
 // The failure kinds the gateway tells apart, so the log row and the caller agree on the outcome.
 export class AuthFailure extends Error {}
 
+// baseURL and logLevel are always passed, so the SDK never reads ANTHROPIC_BASE_URL (which could send the key and client
+// notes to another host) or ANTHROPIC_LOG (whose "debug" level prints request bodies).
 export function makeSdk(apiKey: string, fetchImpl?: typeof fetch): Anthropic {
-  return new Anthropic({ apiKey, timeout: AI_CALL.timeoutMs, maxRetries: AI_CALL.maxRetries, ...(fetchImpl ? { fetch: fetchImpl } : {}) });
+  return new Anthropic({
+    apiKey,
+    baseURL: AI_CALL.baseURL,
+    logLevel: AI_CALL.logLevel,
+    timeout: AI_CALL.timeoutMs,
+    maxRetries: AI_CALL.maxRetries,
+    ...(fetchImpl ? { fetch: fetchImpl } : {}),
+  });
 }
 
 export function sdkClient(apiKey: string, fetchImpl?: typeof fetch): AiClient {
@@ -75,7 +84,7 @@ export function costMicroUsd(tier: AppTier, inputTokens: number, outputTokens: n
   return Math.ceil(inputTokens * t.inputPerMTok + outputTokens * t.outputPerMTok - 1e-6);
 }
 
-// Worst case before a request: the input at one token per three characters plus every allowed output token.
+// Worst case before a request: the input at AI_CALL.charsPerTokenEstimate characters per token plus every allowed output token.
 export function worstCaseMicroUsd(tier: AppTier, inputChars: number, maxTokens: number): number {
   return costMicroUsd(tier, Math.ceil(inputChars / AI_CALL.charsPerTokenEstimate), maxTokens);
 }
@@ -102,6 +111,18 @@ export type CallOptions<S, R> = {
 };
 export type CallResult<R> = { ok: true; data: R; aiCallId: string } | { ok: false; outcome: FailureOutcome; aiCallId: string };
 
+// Worst-case cost of calls that passed the budget check and haven't logged their row yet, in micro-dollars. Concurrent
+// briefs (the morning refresh runs them together) each count the others' reservations, so they can't all pass on the same
+// weekSpend reading. The check and the release both run under budgetLock: a check that is reading weekSpend while another
+// call writes its row still sees that call's reservation, because the release waits for the check to finish.
+let reservedMicroUsd = 0;
+let budgetLock: Promise<unknown> = Promise.resolve();
+function underBudgetLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = budgetLock.then(fn, fn);
+  budgetLock = run.catch(() => undefined);
+  return run;
+}
+
 export async function callAi<S, R>(o: CallOptions<S, R>): Promise<CallResult<R>> {
   const cfg = AI_TASKS[o.task];
   const tier: AppTier = o.tier ?? cfg.tier;
@@ -111,7 +132,7 @@ export async function callAi<S, R>(o: CallOptions<S, R>): Promise<CallResult<R>>
 
   const log = async (
     outcome: "OK" | FailureOutcome,
-    extra: { inputTokens?: number; outputTokens?: number; returned?: number; kept?: number } = {},
+    extra: { inputTokens?: number; outputTokens?: number; returned?: number; kept?: number; costMicroUsd?: number } = {},
   ) => {
     const inputTokens = extra.inputTokens ?? 0;
     const outputTokens = extra.outputTokens ?? 0;
@@ -125,7 +146,7 @@ export async function callAi<S, R>(o: CallOptions<S, R>): Promise<CallResult<R>>
         inputHash,
         inputTokens,
         outputTokens,
-        costMicroUsd: costMicroUsd(tier, inputTokens, outputTokens),
+        costMicroUsd: extra.costMicroUsd ?? costMicroUsd(tier, inputTokens, outputTokens),
         latencyMs: outcome === "BUDGET_REFUSED" ? 0 : Date.now() - started,
         outcome,
         statementsReturned: extra.returned ?? null,
@@ -134,20 +155,53 @@ export async function callAi<S, R>(o: CallOptions<S, R>): Promise<CallResult<R>>
     });
     return row.id;
   };
-  const fail = async (outcome: FailureOutcome, extra?: Parameters<typeof log>[1]): Promise<CallResult<R>> => ({
+  const fail: Fail<R> = async (outcome, extra) => ({
     ok: false,
     outcome,
     aiCallId: await log(outcome, extra),
   });
 
-  // Budget first, before any request. Input is never truncated to fit.
-  const spent = (await weekSpend(o.db, o.now)).spentMicroUsd;
+  // Budget first, before any request. Input is never truncated to fit. A throw while reading the spend is logged as API_ERROR.
+  const cap = Math.round(AI_BUDGET.weeklyUsd * 1e6);
   const worst = worstCaseMicroUsd(tier, o.system.length + o.user.length, cfg.maxTokens);
-  if (spent + worst > Math.round(AI_BUDGET.weeklyUsd * 1e6)) return fail("BUDGET_REFUSED");
+  let admitted: boolean;
+  try {
+    admitted = await underBudgetLock(async () => {
+      const spent = (await weekSpend(o.db, o.now)).spentMicroUsd;
+      // Synchronous from the check to the reservation, so no other call can interleave.
+      if (spent + reservedMicroUsd + worst > cap) return false;
+      reservedMicroUsd += worst;
+      return true;
+    });
+  } catch {
+    return fail("API_ERROR");
+  }
+  if (!admitted) return fail("BUDGET_REFUSED");
+  try {
+    return await afterAdmission(o, worst, fail, log);
+  } finally {
+    await underBudgetLock(async () => {
+      reservedMicroUsd -= worst;
+    });
+  }
+}
+
+type Fail<R> = (outcome: FailureOutcome, extra?: { inputTokens?: number; outputTokens?: number; returned?: number; kept?: number; costMicroUsd?: number }) => Promise<CallResult<R>>;
+type Log = (outcome: "OK", extra: { inputTokens: number; outputTokens: number; returned?: number; kept?: number }) => Promise<string>;
+
+// Everything after the budget admitted the call. Every path ends in exactly one logged row.
+async function afterAdmission<S, R>(o: CallOptions<S, R>, worst: number, fail: Fail<R>, log: Log): Promise<CallResult<R>> {
+  const cfg = AI_TASKS[o.task];
+  const price = TIERS[o.tier ?? cfg.tier];
 
   let client = o.client;
   if (!client) {
-    const key = getSecret(API_KEY_SECRET);
+    let key: string | undefined;
+    try {
+      key = getSecret(API_KEY_SECRET);
+    } catch {
+      return fail("API_ERROR"); // an unreadable secrets file; its contents are never logged
+    }
     if (!key) return fail("AUTH_ERROR");
     client = sdkClient(key);
   }
@@ -156,7 +210,11 @@ export async function callAi<S, R>(o: CallOptions<S, R>): Promise<CallResult<R>>
   try {
     response = await client.send({ model: price.model, maxTokens: cfg.maxTokens, effort: cfg.effort, system: o.system, user: o.user, schema: o.schema });
   } catch (err) {
-    return fail(err instanceof AuthFailure ? "AUTH_ERROR" : "API_ERROR"); // the error text can carry request details, so it is not kept
+    if (err instanceof AuthFailure) return fail("AUTH_ERROR");
+    // A timeout gives no usage, but the API may still have run and billed the request, so the row carries the worst case
+    // and the weekly budget stays conservative.
+    if (err instanceof Anthropic.APIConnectionTimeoutError) return fail("API_ERROR", { costMicroUsd: worst });
+    return fail("API_ERROR"); // the error text can carry request details, so it is not kept
   }
   const usage = { inputTokens: response.inputTokens, outputTokens: response.outputTokens };
 
@@ -175,7 +233,13 @@ export async function callAi<S, R>(o: CallOptions<S, R>): Promise<CallResult<R>>
     return fail("SCHEMA_FAIL", usage);
   }
 
-  const checked = o.check(parsed);
+  // Gates 3 and 4. A check that throws is treated like an answer that didn't fit the schema.
+  let checked: CheckResult<R>;
+  try {
+    checked = o.check(parsed);
+  } catch {
+    return fail("SCHEMA_FAIL", usage);
+  }
   if (!checked.ok) return fail(checked.outcome, { ...usage, returned: checked.returned, kept: checked.kept });
   return { ok: true, data: checked.data, aiCallId: await log("OK", { ...usage, returned: checked.returned, kept: checked.kept }) };
 }
