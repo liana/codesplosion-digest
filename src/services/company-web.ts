@@ -5,31 +5,20 @@ import { z } from "zod";
 import { COMPANY_NEWS_FEED, DOSSIER } from "../config/dossier.ts";
 import type { CompanyNewsItem as NewsItemSchema } from "../contracts/views.ts";
 import { politeFetch } from "../lib/fetch.ts";
-import { htmlToText } from "./feeds/text.ts";
+import { htmlToText } from "../lib/html-text.ts";
+import { readCapped } from "../lib/read-capped.ts";
+import { registrableDomain } from "./notion.ts";
 import { parseNewsFeed } from "./feeds/parse.ts";
 
 type CompanyNewsItem = z.infer<typeof NewsItemSchema>;
 
 export type WebFetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
-const PAGE_MAX_CHARS = 300_000; // enough for any <head>; a runaway page is cut before parsing
-const NEWS_MAX_CHARS = 500_000;
 const HOSTNAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
-// Second-level labels that form a two-level public suffix under a country code: co.uk, com.au, co.jp, ne.jp.
-const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
-
-// "mail.acme-health.co.uk" gives "acme-health.co.uk". Null for anything that isn't a plain hostname.
-export function registrableDomain(domain: string): string | null {
+// The website's domain for an attendee's mail domain: "mail.acme-health.co.uk" gives "acme-health.co.uk". Null for anything that isn't a plain hostname.
+export function websiteDomain(domain: string): string | null {
   const host = domain.trim().toLowerCase();
-  if (!HOSTNAME.test(host)) return null;
-  const labels = host.split(".");
-  const tld = labels[labels.length - 1];
-  const keep = tld.length === 2 && labels.length > 2 && SECOND_LEVEL.has(labels[labels.length - 2]) ? 3 : 2;
-  return labels.slice(-keep).join(".");
-}
-
-async function readText(res: Response, max: number): Promise<string> {
-  return (await res.text()).slice(0, max);
+  return HOSTNAME.test(host) ? registrableDomain(host) : null;
 }
 
 // At most `max` characters, cut at a word with an ellipsis.
@@ -47,7 +36,7 @@ export async function readWebsiteDescription(domain: string, fetcher: WebFetcher
   try {
     const res = await fetcher(`https://${domain}/`, { headers: { accept: "text/html" } });
     if (!res.ok) return { description: null, failed: true };
-    const root = parse(await readText(res, PAGE_MAX_CHARS));
+    const root = parse(await readCapped(res, DOSSIER.websiteMaxBytes));
     const meta = root.querySelector('meta[name="description"]') ?? root.querySelector('meta[property="og:description"]');
     const text = htmlToText(meta?.getAttribute("content") ?? "");
     return { description: text ? cutAtWord(text, DOSSIER.websiteDescriptionMaxChars) : null, failed: false };
@@ -72,7 +61,7 @@ export async function readCompanyNews(companyName: string, fetcher: WebFetcher =
   try {
     const res = await fetcher(COMPANY_NEWS_FEED(companyName), { headers: { accept: "application/rss+xml, application/xml, text/xml" } });
     if (!res.ok) return { items: [], failed: true };
-    const parsed = parseNewsFeed(await readText(res, NEWS_MAX_CHARS), { max: 20 });
+    const parsed = parseNewsFeed(await readCapped(res, DOSSIER.newsMaxBytes), { max: 20 });
     const items: CompanyNewsItem[] = [];
     for (const p of parsed) {
       if (!p.publishedAt || !HttpsUrl.safeParse(p.url).success) continue;

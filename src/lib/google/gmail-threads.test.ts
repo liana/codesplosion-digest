@@ -115,3 +115,14 @@ test("a thread the core refuses to return (no allowed message left) is skipped i
   const found = await client.searchThreads({ addresses: ["pat@acme.example"], newerThanDays: 30, max: 5 });
   assert.deepEqual(found.map((t) => t.threadId), ["t1"]);
 });
+
+test("a thread with no internalDate is skipped, never dated 1970, and equal dates keep a fixed order by ID", async () => {
+  const { client } = setup([
+    { id: "undated", label: "L_SUB", subject: "No date", messages: [{ at: "", snippet: "x" }] },
+    { id: "tb", label: "L_SUB", subject: "B", messages: [{ at: T(2), snippet: "b" }] },
+    { id: "ta", label: "L_SUB", subject: "A", messages: [{ at: T(2), snippet: "a" }] },
+  ]);
+  const found = await client.searchThreads({ addresses: ["pat@acme.example"], newerThanDays: 30, max: 5 });
+  assert.deepEqual(found.map((t) => t.threadId), ["ta", "tb"]);
+  assert.ok(found.every((t) => !t.date.startsWith("1970")));
+});

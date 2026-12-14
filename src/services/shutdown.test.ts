@@ -230,3 +230,29 @@ test("accepting the draft saves its text as the priority", async () => {
     await cleanup();
   }
 });
+
+test("tomorrow's priority is drafted only at shutdown: never in the morning, after the shutdown time, or once shutdown is recorded", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("b", "2026-12-11")]);
+    const calendar: CalendarClient = { listEvents: async () => [] };
+    const ai = draftReply("Do Task b.", [{ kind: "task", id: "b" }]);
+    const deps = { tasks: client, commitsFor: async () => [], calendar, ai };
+    const morning = new Date(2026, 11, 11, 9, 15);
+    const refreshed = await refreshShutdownWith(db, morning, deps);
+    assert.equal(ai.requests.length, 0, "a 9:15 refresh makes no AI call");
+    assert.equal(refreshed.data.tomorrow.draft, null);
+    assert.equal(await db.priority.count(), 0);
+
+    assert.equal((await refreshShutdownWith(db, new Date(2026, 11, 11, 16, 31), deps)).data.tomorrow.draft?.text, "Do Task b.");
+    assert.equal(ai.requests.length, 1);
+
+    // A morning refresh after "Shut down for today" was recorded drafts too (the recorded time, not the clock, opens it).
+    await db.priority.deleteMany();
+    await shutdownNow(db, "2026-12-11", morning);
+    assert.equal((await refreshShutdownWith(db, morning, deps)).data.tomorrow.draft?.text, "Do Task b.");
+    assert.equal(ai.requests.length, 2);
+  } finally {
+    await cleanup();
+  }
+});

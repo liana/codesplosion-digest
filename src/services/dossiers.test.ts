@@ -49,7 +49,7 @@ function world(s: Setup = {}) {
     searchThreads: async ({ addresses, newerThanDays }) => (windows.push(newerThanDays), (s.threads ?? (() => []))(newerThanDays, addresses)),
     readThreadText: async (id) => (s.threadText ?? ((tid) => ({ text: `Text of ${tid} says hello to everyone.`, truncated: false })))(id),
   };
-  const fetcher = async (url: string, init?: RequestInit) => {
+  const fetcher = async (url: string, _init?: RequestInit) => {
     const u = new URL(url);
     hits.push(u.hostname);
     if (u.hostname === "api.notion.com") {
@@ -355,5 +355,182 @@ test("a subject page cut by the Notion reader is listed, and still listed on the
     } finally {
       await cleanup();
     }
+  });
+});
+
+// ── Review fixes (Dec 13) ──────────────────────────────────
+
+const WEEKLY = (id: string) => event(id, [me, guest("pat@acmehealth.example")], { title: "Weekly sync" });
+const at30 = (...ts: RawThread[]) => (days: number) => (days === 30 ? ts : []);
+const briefFor = (...ids: string[]) => ({ statements: [BRIEF_OK.statements[0], ...ids.map((id) => ({ text: `Thread ${id} greets everyone.`, quote: `Text of ${id} says hello to everyone.`, sourceId: `email:${id}` }))] });
+
+test("a recurring meeting (new event ID, same input) shows its brief on page load after a refresh, with no second call", async () => {
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const ai = scriptedClient({ text: json(BRIEF_OK) });
+      const threads = at30(thread("t1", 2));
+      const monday = new Date(2026, 11, 14, 9, 0);
+      const tuesday = new Date(2026, 11, 15, 9, 0);
+      await refreshDossiersWith(db, monday, world({ events: [WEEKLY("r1")], threads }).deps({ ai }));
+      const next = world({ events: [WEEKLY("r2")], threads });
+      assert.deepEqual((await getDossiersSection(db, tuesday, next.deps())).data[0].brief, { state: "pending" });
+      await refreshDossiersWith(db, tuesday, next.deps({ ai }));
+      const loaded = (await getDossiersSection(db, tuesday, next.deps())).data[0].brief;
+      assert.equal(loaded.state, "ready");
+      assert.equal(ai.requests.length, 1);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+test("when the input flips back to an earlier hash, the meeting shows that earlier brief", async () => {
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const ai = scriptedClient({ text: json(BRIEF_OK) }, { text: json(briefFor("t3")) });
+      const events = [WEEKLY("e1")];
+      const a = world({ events, threads: at30(thread("t1", 2)) });
+      const b = world({ events, threads: at30(thread("t3", 1), thread("t1", 2)) });
+      const textOf = async (w: ReturnType<typeof world>) => JSON.stringify((await getDossiersSection(db, now, w.deps())).data[0].brief);
+      await refreshDossiersWith(db, now, a.deps({ ai }));
+      const first = await textOf(a);
+      await refreshDossiersWith(db, now, b.deps({ ai }));
+      assert.notEqual(await textOf(b), first);
+      await refreshDossiersWith(db, now, a.deps({ ai }));
+      assert.equal(ai.requests.length, 2, "going back made no call");
+      assert.equal(await textOf(a), first);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+test("empty and failed states survive a page load, and so does a budget refusal", async () => {
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const bad = scriptedClient({ text: json({ statements: [{ text: "Invented claim here.", quote: "This sentence is in no source at all.", sourceId: "email:t1" }, { text: "Another invented claim.", quote: "Neither is this other sentence here.", sourceId: "email:t1" }] }) });
+      const events = [event("e-empty", [me, guest("pat@nobody.example")]), event("e-failed", [me, guest("pat@acmehealth.example")], { startsAt: "2026-12-14T12:00:00-05:00" })];
+      const w = world({ events, threads: (days, addresses) => (days === 30 && addresses.includes("pat@acmehealth.example") ? [thread("t1", 2)] : []) });
+      await refreshDossiersWith(db, now, w.deps({ ai: bad }));
+      const loaded = await getDossiersSection(db, now, w.deps());
+      assert.deepEqual(loaded.data.map((d) => d.brief.state), ["empty", "failed"]);
+    } finally {
+      await cleanup();
+    }
+  });
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      await db.aiCall.create({ data: { task: "DOSSIER_BRIEF", tier: "FAST", model: "m", effort: "low", promptVersion: "p", inputHash: "spent", costMicroUsd: 1_500_000, outcome: "OK", createdAt: now } });
+      const w = world({ events: [WEEKLY("e1")], threads: at30(thread("t1", 2)) });
+      await refreshDossiersWith(db, now, w.deps({ ai: scriptedClient({ text: json(BRIEF_OK) }) }));
+      assert.equal((await getDossiersSection(db, now, w.deps())).data[0].brief.state, "budget");
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+test("two meetings with the same input in one refresh make one AI call and share one brief", async () => {
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const ai = scriptedClient({ text: json(BRIEF_OK) });
+      const w = world({ events: [WEEKLY("e1"), WEEKLY("e2")], threads: at30(thread("t1", 2)) });
+      const section = await refreshDossiersWith(db, now, w.deps({ ai }));
+      assert.deepEqual(section.data.map((d) => d.brief.state), ["ready", "ready"]);
+      assert.equal(ai.requests.length, 1);
+      const rows = await db.dossier.findMany({ where: { date: DAY } });
+      assert.equal(rows.length, 2);
+      assert.ok(rows[0].briefId && rows[0].briefId === rows[1].briefId);
+      assert.equal(await db.brief.count(), 1);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+test("only the first DOSSIER.maxMeetings meetings in start order get a dossier, the rest are named, and facts are read a few at a time", async () => {
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const count = DOSSIER.maxMeetings + 2;
+      const events = Array.from({ length: count }, (_, i) => event(`m${String(i).padStart(2, "0")}`, [me, guest(`p${i}@other${i}.example`)], { startsAt: `2026-12-14T${String(8 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}:00-05:00` })).reverse();
+      let active = 0;
+      let peak = 0;
+      const w = world({ events });
+      const deps = w.deps({ threads: { searchThreads: async () => { active++; peak = Math.max(peak, active); await new Promise((r) => setTimeout(r, 5)); active--; return []; }, readThreadText: async () => ({ text: "", truncated: false }) } });
+      const section = await getDossiersSection(db, now, deps);
+      assert.equal(section.data.length, DOSSIER.maxMeetings);
+      assert.equal(section.data[0].calendarEventId, "m00");
+      assert.deepEqual(section.status.failures.map((f) => f.message), ["2 later meetings have no dossier today."]);
+      assert.ok(peak <= DOSSIER.readConcurrency, `peak ${peak}`);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+test("two meetings with one company read its website and news once, in a page load and in a refresh, and a failed read is not kept", async () => {
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const events = [event("e1", [me, guest("pat@acmehealth.example")]), event("e2", [me, guest("kim@acmehealth.example")], { startsAt: "2026-12-14T13:00:00-05:00" })];
+      const loadW = world({ events });
+      await getDossiersSection(db, now, loadW.deps());
+      assert.equal(loadW.hits.filter((h) => h === "news.google.com").length, 1);
+      assert.equal(loadW.hits.filter((h) => h === "acmehealth.example").length, 1);
+      const refreshW = world({ events });
+      await refreshDossiersWith(db, now, refreshW.deps());
+      assert.equal(refreshW.hits.filter((h) => h === "news.google.com").length, 1);
+      assert.equal(refreshW.hits.filter((h) => h === "acmehealth.example").length, 1);
+
+      const down = world({ events: [events[0]], siteDown: true });
+      const deps = down.deps();
+      await getDossiersSection(db, now, deps);
+      await getDossiersSection(db, now, deps);
+      assert.equal(down.hits.filter((h) => h === "acmehealth.example").length, 2, "a failed website read is tried again");
+      assert.equal(down.hits.filter((h) => h === "news.google.com").length, 1, "a good news read is kept");
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+test("a thread cut by the reader is listed with the pages the brief read only the start of", async () => {
+  await withSecrets(async () => {
+    const { db, cleanup } = await tempDb();
+    try {
+      const long = thread("t1", 2, "Long chain");
+      const w = world({ events: [WEEKLY("e1")], threads: at30(long), threadText: () => ({ text: "A very long email chain with plenty to say.", truncated: true }) });
+      const section = await refreshDossiersWith(db, now, w.deps({ ai: scriptedClient({ text: json({ statements: [{ text: "A long chain exists.", quote: "A very long email chain with plenty to say.", sourceId: "email:t1" }, { text: "The pilot starts in January.", quote: NOTES, sourceId: "page:sub-pilot" }] }) }) }));
+      assert.deepEqual(section.data[0].truncatedPages, [{ title: "Long chain", url: long.url }]);
+      assert.deepEqual((await getDossiersSection(db, now, w.deps())).data[0].truncatedPages, [{ title: "Long chain", url: long.url }]);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+test("sources with unreadable dates sort as the oldest with a fixed order, so the same input always hashes the same", async () => {
+  await withSecrets(async () => {
+    const sent: string[] = [];
+    for (const order of [["ta", "tb", "tc"], ["tc", "ta", "tb"]]) {
+      const { db, cleanup } = await tempDb();
+      try {
+        const ai = scriptedClient({ text: json({ statements: [BRIEF_OK.statements[0], { text: "Thread ta greets everyone.", quote: "Text of ta says hello to everyone.", sourceId: "email:ta" }] }) });
+        const threads = order.map((id) => ({ ...thread(id, 2), date: "not a date" }));
+        await refreshDossiersWith(db, now, world({ events: [WEEKLY("e1")], threads: at30(...threads) }).deps({ ai }));
+        sent.push(ai.requests[0].user);
+      } finally {
+        await cleanup();
+      }
+    }
+    assert.equal(sent[0], sent[1]);
+    assert.ok(sent[0].indexOf('id="email:ta"') < sent[0].indexOf('id="email:tb"'));
+    assert.ok(sent[0].indexOf('id="page:sub-pilot"') < sent[0].indexOf('id="email:ta"'), "a dated page is newer than an undated thread");
   });
 });

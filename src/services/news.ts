@@ -5,6 +5,7 @@ import type { GmailNewsClient } from "../contracts/gmail-client.ts";
 import { dayKey } from "../lib/dates.ts";
 import type { Db } from "../lib/db.ts";
 import { politeFetch } from "../lib/fetch.ts";
+import { readCapped } from "../lib/read-capped.ts";
 import { googleMessage } from "../lib/google/errors.ts";
 import { getGmailNewsClient } from "../lib/google/index.ts";
 import type { NewsLane, NewsPageView, SourceFailure } from "../lib/view-types.ts";
@@ -14,27 +15,6 @@ import { feedSources, inboxSources, laneSources, type FeedSource, type InboxSour
 const DAY_MS = 864e5;
 
 const scopeOf = (lane: NewsLane) => `NEWS_${lane}` as const;
-
-// A feed answer is read as a stream and abandoned once it passes NEWS.maxFeedBytes.
-async function readCapped(res: Response): Promise<string> {
-  const tooBig = () => new Error(`The feed is larger than ${NEWS.maxFeedBytes} bytes.`);
-  if (Number(res.headers.get("content-length")) > NEWS.maxFeedBytes) throw tooBig();
-  if (!res.body) return "";
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let out = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return out + decoder.decode();
-    bytes += value.byteLength;
-    if (bytes > NEWS.maxFeedBytes) {
-      await reader.cancel().catch(() => undefined);
-      throw tooBig();
-    }
-    out += decoder.decode(value, { stream: true });
-  }
-}
 
 // An item dated more than a day ahead is a broken date, so it is skipped; clamping it would pass for a fresh publish.
 const FUTURE_SLACK_MS = DAY_MS;
@@ -46,7 +26,7 @@ async function readFeed(source: FeedSource, now: Date): Promise<ParsedItem[]> {
   const res = await politeFetch(source.url);
   if (!res.ok) throw new Error(`The feed answered ${res.status}.`);
   // Zapier-style sources keep only the stories in their categories; the cap keeps the newest items.
-  const items = parseNewsFeed(await readCapped(res), { onlyCategories: source.onlyCategories, onlyTitleWords: source.onlyTitleWords, max: NEWS.maxPerSource });
+  const items = parseNewsFeed(await readCapped(res, NEWS.maxFeedBytes), { onlyCategories: source.onlyCategories, onlyTitleWords: source.onlyTitleWords, max: NEWS.maxPerSource });
   if (items.length > 0 && items.every((i) => i.publishedAt === null)) throw new UnreadableDates(`${source.name} has items but no date could be read.`);
   const limit = now.getTime() + FUTURE_SLACK_MS;
   // A publisher's clock can run a little ahead; an item within a day never dates from the future.
