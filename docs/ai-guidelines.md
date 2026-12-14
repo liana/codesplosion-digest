@@ -69,7 +69,7 @@ Briefs for the morning's meetings run concurrently, so the 60-second morning ref
 
 ## Budget and logging
 
-The weekly budget is $1.50, set in `src/config`, and resets at midnight Monday local time so the reset date is always the same day. Before each call, the gateway estimates the worst case from the input length (one token per three characters) plus `max_tokens`, at the tier's prices, and refuses the call if that would exceed the remaining budget. Every call writes an `AiCall` row with the task, tier, model, effort, prompt version, input hash, input and output tokens, cost, latency and outcome. The Pulse card reads spend by tier from these rows, and the Platform Health KPIs read the quote-check drop rate and the ID-check pass rate from them.
+The weekly budget is $1.50, set in `src/config`, and resets at midnight Monday local time so the reset date is always the same day. Before each call, the gateway estimates the worst case from the input length (one token per two characters, conservative for emoji, CJK and base64 in email) plus `max_tokens`, at the tier's prices, and refuses the call if that would exceed the remaining budget. Every call writes an `AiCall` row with the task, tier, model, effort, prompt version, input hash, input and output tokens, cost, latency and outcome. The Pulse card reads spend by tier from these rows, and the Platform Health KPIs read the quote-check drop rate and the ID-check pass rate from them.
 
 ## Human-in-the-loop
 
