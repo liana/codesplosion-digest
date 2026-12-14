@@ -5,6 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Section } from "../lib/view-types.ts";
 import { postJson } from "./postJson.ts";
 
+// True while any meeting has no recorded brief outcome. A meeting whose refresh recorded ready, empty, failed or budget is never asked again on open.
+export const briefsWaiting = (dossiers: Section<"dossiers">["data"]): boolean => dossiers.some((d) => d.brief.state === "pending");
+
 export function useDossiers(initial: Section<"dossiers">) {
   const [section, setSection] = useState(initial);
   const asked = useRef(false);
@@ -22,7 +25,7 @@ export function useDossiers(initial: Section<"dossiers">) {
     }));
   }, []);
 
-  const waiting = section.data.some((d) => d.brief.state === "pending");
+  const waiting = briefsWaiting(section.data);
   useEffect(() => {
     if (waiting && !asked.current) {
       asked.current = true;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DOSSIER } from "../config/dossier.ts";
-import { readCompanyNews, readWebsiteDescription, registrableDomain } from "./company-web.ts";
+import { readCompanyNews, readWebsiteDescription, websiteDomain } from "./company-web.ts";
 
 const html = (head: string, status = 200) => new Response(`<html><head>${head}</head><body></body></html>`, { status });
 const hours = (h: number) => new Date(Date.now() - h * 3_600_000).toUTCString();
@@ -9,12 +9,12 @@ const feed = (items: string) => new Response(`<?xml version="1.0"?><rss version=
 const item = (title: string, link: string, h: number | null) => `<item><title>${title}</title><link>${link}</link>${h === null ? "" : `<pubDate>${hours(h)}</pubDate>`}</item>`;
 
 test("the registrable domain drops subdomains and keeps a country suffix", () => {
-  assert.equal(registrableDomain("mail.acme.example"), "acme.example");
-  assert.equal(registrableDomain("ACME.example"), "acme.example");
-  assert.equal(registrableDomain("mail.acme-health.co.uk"), "acme-health.co.uk");
-  assert.equal(registrableDomain("localhost"), null);
-  assert.equal(registrableDomain("a b.example"), null);
-  assert.equal(registrableDomain("acme.example/path"), null);
+  assert.equal(websiteDomain("mail.acme.example"), "acme.example");
+  assert.equal(websiteDomain("ACME.example"), "acme.example");
+  assert.equal(websiteDomain("mail.acme-health.co.uk"), "acme-health.co.uk");
+  assert.equal(websiteDomain("localhost"), null);
+  assert.equal(websiteDomain("a b.example"), null);
+  assert.equal(websiteDomain("acme.example/path"), null);
 });
 
 test("the website description comes from the meta description, then og:description, as plain text", async () => {
@@ -66,4 +66,12 @@ test("a company with no news gets none, and a feed that fails is flagged", async
   assert.deepEqual(await readCompanyNews("Acme", async () => new Response("", { status: 500 })), { items: [], failed: true });
   assert.deepEqual(await readCompanyNews("Acme", async () => new Response("not a feed")), { items: [], failed: true });
   assert.equal((await readCompanyNews("Acme", async () => feed(item("Headline without a publisher", "https://news.example/x", 1)))).items[0].source, "Google News");
+});
+
+test("a homepage or news feed past its byte cap is abandoned: no description, no news", async () => {
+  const big = (prefix: string) => new Response(new ReadableStream({ pull(c) { c.enqueue(new TextEncoder().encode(prefix + "x".repeat(100_000))); prefix = ""; } }));
+  const site = await readWebsiteDescription("acme.example", async () => big('<meta name="description" content="Early words">'));
+  assert.deepEqual(site, { description: null, failed: true });
+  const news = await readCompanyNews("Acme", async () => big(`<rss version="2.0"><channel>${item("A story - Paper", "https://news.example/a", 1)}`));
+  assert.deepEqual(news, { items: [], failed: true });
 });

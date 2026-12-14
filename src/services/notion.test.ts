@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadDomainOverrides, loadNotionTree, matchCompany, NotionError, readPageText, readSubjectTexts, recentSubjectPages, type Fetcher, type NotionCompany } from "./notion.ts";
+import { registrableDomain, loadDomainOverrides, loadNotionTree, matchCompany, NotionError, readPageText, readSubjectTexts, recentSubjectPages, type Fetcher, type NotionCompany } from "./notion.ts";
 
 const fixture = (name: string) => readFileSync(path.join(import.meta.dirname, "..", "..", "test", "fixtures", "notion", name), "utf8");
 const reply = (body: string, status = 200) => new Response(body, { status, headers: { "content-type": "application/json" } });
@@ -282,4 +282,11 @@ test("domain match: only the registrable label counts, never a subdomain label",
   assert.equal(matchCompany(companies, ["a@app.fernhilldental.example"])?.id, "1");
   assert.equal(matchCompany(companies, ["a@fernhilldental.com.au", "b@fernhilldental.co.jp"])?.id, "1");
   assert.equal(matchCompany(companies, ["a@fernhilldental.co.example"]), null, "co is a suffix only under a country code");
+});
+
+test("the registrable domain keeps the owner's label and its public suffix", () => {
+  assert.equal(registrableDomain("mail.acme-health.co.uk"), "acme-health.co.uk");
+  assert.equal(registrableDomain("fernhilldental.attacker.example"), "attacker.example");
+  assert.equal(registrableDomain("acme.example"), "acme.example");
+  assert.equal(registrableDomain("localhost"), null);
 });

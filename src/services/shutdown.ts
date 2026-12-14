@@ -12,6 +12,7 @@ import type { Commit, Section, SourceFailure } from "../lib/view-types.ts";
 import { getCommits } from "./github.ts";
 import { draftPriority, getPriorityView } from "./priority.ts";
 import { assertNotFuture } from "../lib/request-date.ts";
+import { shutdownOpen } from "../lib/workday.ts";
 import { isUnfinished, readTasks } from "./tasks.ts";
 
 export const SHIPPED_NOTE_MAX = 280;
@@ -70,7 +71,8 @@ export type ShutdownDeps = {
   ai?: AiClient;
 };
 
-// The shutdown section, with tomorrow's priority drafted once when the day has neither a saved priority nor a draft.
+// The shutdown section, with tomorrow's priority drafted once when the day has neither a saved priority nor a draft, and only
+// at shutdown: after the shutdown time, or once today's shutdown is recorded. A morning task, roll-forward or Refresh never drafts.
 // The draft needs the open tasks and the next business day's calendar; if either can't be read, nothing is drafted and the
 // field stays empty to type.
 export async function refreshShutdownWith(db: Db, now: Date, deps: ShutdownDeps = {}): Promise<Section<"shutdown">> {
@@ -78,6 +80,7 @@ export async function refreshShutdownWith(db: Db, now: Date, deps: ShutdownDeps 
   const { section } = read;
   const next = section.data.tomorrow;
   if (next.text !== null || next.draft !== null || read.tasksFailed) return section;
+  if (!shutdownOpen(now) && section.data.shutdownAt === null) return section;
 
   let meetings: PriorityInput["meetings"] = [];
   try {

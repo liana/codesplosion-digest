@@ -3,7 +3,7 @@
 import { GMAIL_LABELS } from "../../config/google.ts";
 import { DOSSIER } from "../../config/dossier.ts";
 import type { GmailThreadsClient, RawThread } from "../../contracts/gmail-client.ts";
-import { htmlToText } from "../../services/feeds/text.ts";
+import { htmlToText } from "../html-text.ts";
 import { GoogleSignInNeeded } from "../../contracts/tasks-client.ts";
 import { GoogleError } from "./errors.ts";
 import type { GmailCore } from "./gmail.ts";
@@ -18,7 +18,12 @@ const SAFE_ADDRESS = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 export const threadQuery = (addresses: readonly string[], days: number): string =>
   `{${addresses.map((a) => `from:${a} to:${a} cc:${a}`).join(" ")}} newer_than:${days}d`;
 
-const millis = (m: Message) => Number(m.internalDate) || 0;
+// Gmail's epoch milliseconds, or null when the message has none (never read as 1970).
+const dated = (m: Message): number | null => {
+  const ms = Number(m.internalDate);
+  return m.internalDate && Number.isFinite(ms) && ms > 0 ? ms : null;
+};
+const millis = (m: Message) => dated(m) ?? 0; // an undated message sorts as the oldest
 const header = (m: Message, name: string) => m.payload?.headers?.find((h) => h.name.toLowerCase() === name)?.value ?? "";
 
 function decode(data: string | undefined): string {
@@ -50,8 +55,8 @@ export function createGmailThreadsClient(core: GmailCore): GmailThreadsClient {
       if (err instanceof GoogleError) return null; // no message left under an allowed label (or trashed): skip the thread
       throw err;
     }
-    const newest = [...(thread.messages ?? [])].sort((a, b) => millis(b) - millis(a))[0];
-    if (!newest) return null;
+    const newest = (thread.messages ?? []).filter((m) => dated(m) !== null).sort((a, b) => millis(b) - millis(a))[0];
+    if (!newest) return null; // no dated message: the thread is skipped, never dated 1970
     return {
       threadId: id,
       subject: header(newest, "subject").trim() || "(No subject)",
@@ -73,12 +78,12 @@ export function createGmailThreadsClient(core: GmailCore): GmailThreadsClient {
       }
       // A list carries no dates, so each candidate is read before the merged set is put in order.
       const described = (await Promise.all([...ids].map(describe))).filter((t): t is RawThread => t !== null);
-      return described.sort((a, b) => b.date.localeCompare(a.date)).slice(0, max);
+      return described.sort((a, b) => b.date.localeCompare(a.date) || a.threadId.localeCompare(b.threadId)).slice(0, max);
     },
 
     async readThreadText(threadId) {
       const thread = await core.get<Thread>(`/threads/${threadId}`, { format: "full" });
-      const newestFirst = [...(thread.messages ?? [])].sort((a, b) => millis(b) - millis(a));
+      const newestFirst = [...(thread.messages ?? [])].sort((a, b) => millis(b) - millis(a) || (a.id ?? "").localeCompare(b.id ?? ""));
       const text = newestFirst.map((m) => withoutQuotes(bodyText(m.payload))).filter(Boolean).join("\n\n");
       const max = DOSSIER.threadTextMaxChars;
       return text.length > max ? { text: text.slice(0, max), truncated: true } : { text, truncated: false };

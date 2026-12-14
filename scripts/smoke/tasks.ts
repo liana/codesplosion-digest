@@ -13,7 +13,7 @@ export async function tasks(ctx: SmokeContext) {
   // Stub Google holds: 4 open due today or earlier (one overdue, one whose write fails), 1 done today, plus a task with no date and one due later.
   let { page, context } = await ctx.open(ctx.at(10, 15));
   ctx.step("today's tasks come from Google Tasks: due today or earlier or undated, plus done today");
-  await page.getByText("Send the invoice reminder").waitFor();
+  await page.locator('[data-task="s-send"]').waitFor(); // the page may also name it in tomorrow's draft, when the server clock is past 4:30
   for (const title of ["Draft the sprint demo outline", "Update the pilot pricing sheet", "Book the offsite venue", "Reply about the data export"]) {
     await page.getByText(title).waitFor();
   }
@@ -81,32 +81,38 @@ export async function tasks(ctx: SmokeContext) {
   assert.equal(await page.locator('[data-task="s-send"]').count(), 0); // the draft below also names this task
   ctx.ok();
 
+  // Shutting down is recorded before tomorrow's priority is looked at: the draft is made only at shutdown, and the stub
+  // server's own clock is not 4:30, so the recorded shutdown is what opens it.
+  const early = await ctx.open(ctx.at(10, 15));
+  ctx.step("Shut down now opens Shutdown early, and shutting down records the time");
+  assert.equal(await early.page.getByText("What shipped today").count(), 0);
+  await early.page.getByRole("button", { name: "Shut down now" }).click();
+  await early.page.getByText("What shipped today").waitFor();
+  await early.page.getByRole("button", { name: "Shut down for today" }).click();
+  await early.page.getByText(/^Shut down at \d+:\d\d\.$/).waitFor();
+  await early.page.reload();
+  await early.page.getByText(/Shut down at \d+:\d\d · /).waitFor();
+  ctx.ok();
+  await early.context.close();
+
   ctx.step("tomorrow's priority is saved only when accepted");
-  const tomorrow = page.getByLabel("Tomorrow's priority");
-  await tomorrow.fill("Ship the revised proposal");
+  const draftText = "Start with Send the invoice reminder before Kickoff with Marlow Robotics.";
+  await page.reload(); // Shutdown opens with no priority, so it asks for the draft, which the recorded shutdown now allows
+  await page.getByText("What shipped today").waitFor();
+  await page.getByText(/Drafted from: task “Send the invoice reminder” · meeting “Kickoff with Marlow Robotics”/).waitFor();
+  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), draftText);
+  await page.getByLabel("Tomorrow's priority").fill("Ship the revised proposal");
   await page.reload();
   await page.getByText("What shipped today").waitFor();
-  // Typed but never accepted, so the field shows the AI draft (made when Shutdown first opened), not the typed line.
-  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), "Start with Send the invoice reminder before Kickoff with Marlow Robotics.");
-  await page.getByText(/Drafted from: task “Send the invoice reminder” · meeting “Kickoff with Marlow Robotics”/).waitFor();
+  // Typed but never accepted, so the field shows the AI draft again, not the typed line.
+  await page.getByText(/Drafted from:/).waitFor();
+  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), draftText);
   await page.getByLabel("Tomorrow's priority").fill("Ship the revised proposal");
   await page.getByRole("button", { name: "Save priority" }).click();
   await page.getByText(`saved for ${next}`).waitFor();
   await page.reload();
   await page.getByText(`saved for ${next}`).waitFor();
   assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), "Ship the revised proposal");
-  ctx.ok();
-  await context.close();
-
-  ({ page, context } = await ctx.open(ctx.at(10, 15)));
-  ctx.step("Shut down now opens Shutdown early, and shutting down records the time");
-  assert.equal(await page.getByText("What shipped today").count(), 0);
-  await page.getByRole("button", { name: "Shut down now" }).click();
-  await page.getByText("What shipped today").waitFor();
-  await page.getByRole("button", { name: "Shut down for today" }).click();
-  await page.getByText(/^Shut down at \d+:\d\d\.$/).waitFor();
-  await page.reload();
-  await page.getByText(/Shut down at \d+:\d\d · /).waitFor();
   ctx.ok();
   await context.close();
 }

@@ -229,16 +229,19 @@ const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"]);
 const isPersonal = (domain: string) => (PERSONAL_DOMAINS as readonly string[]).includes(domain);
 
-// The registrable label of a domain, the one just before its public suffix: "mail.acme-health.co.uk" gives "acme-health".
-// Only this label names the owner; subdomain labels are whatever the owner chose, so "fernhilldental.attacker.example"
-// belongs to "attacker".
-function registrableLabel(domain: string): string | null {
+// The registrable domain, the owner's label plus its public suffix: "mail.acme-health.co.uk" gives "acme-health.co.uk".
+// Subdomain labels are whatever the owner chose, so only the registrable domain names the owner. Null for a single label.
+export function registrableDomain(domain: string): string | null {
   const labels = domain.split(".").filter(Boolean);
   if (labels.length < 2) return null;
-  const tld = labels.pop() as string;
-  if (tld.length === 2 && labels.length > 1 && SECOND_LEVEL.has(labels[labels.length - 1])) labels.pop();
-  return labels[labels.length - 1];
+  const suffix = [labels.pop() as string];
+  if (suffix[0].length === 2 && labels.length > 1 && SECOND_LEVEL.has(labels[labels.length - 1])) suffix.unshift(labels.pop() as string);
+  return [labels[labels.length - 1], ...suffix].join(".");
 }
+
+// The registrable label, the one just before the public suffix: "mail.acme-health.co.uk" gives "acme-health". Only this label
+// names the owner: "fernhilldental.attacker.example" belongs to "attacker".
+const registrableLabel = (domain: string): string | null => registrableDomain(domain)?.split(".")[0] ?? null;
 
 // The company for a meeting's attendees: the override file first, then a name match against the domain, and never a
 // personal domain. A Contract wins over a Prospect that shares the name. Attendees are tried in order.
