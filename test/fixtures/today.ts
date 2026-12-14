@@ -8,8 +8,6 @@ type Sections = Pick<TodayView, "priority" | "dossiers" | "tasks" | "pulse" | "s
 export function todaySections(date: string, refreshedAt: string): Sections {
   const status = { scope: "TODAY" as const, refreshedAt, failures: [] };
   const at = (hhmm: string) => localInstant(date, hhmm);
-  const ago = (n: number, hhmm = "09:00") => localInstant(addDays(date, -n), hhmm);
-  const person = (name: string, domain: string) => ({ name, email: `${name.split(" ")[0].toLowerCase()}@${domain}` });
 
   const tasks = [
     { id: "t1", title: "Send the Northwind Health discovery summary", due: date, completed: false },
@@ -24,77 +22,9 @@ export function todaySections(date: string, refreshedAt: string): Sections {
   return {
     priority: {
       status,
-      data: { forDate: date, text: "Send the Northwind Health discovery summary", acceptedAt: ago(1, "16:40"), draft: null },
+      data: { forDate: date, text: "Send the Northwind Health discovery summary", acceptedAt: localInstant(addDays(date, -1), "16:40"), draft: null },
     },
-    dossiers: {
-      status,
-      data: [
-        {
-          calendarEventId: "evt-northwind",
-          title: "Discovery follow-up",
-          startsAt: at("11:00"),
-          endsAt: at("11:30"),
-          attendees: [
-            { ...person("Priya Raman", "northwindhealth.example") },
-            { name: "Tomás Ortega", email: "tomas@northwindhealth.example" },
-          ],
-          threads: [
-            { threadId: "th1", subject: "Re: Hosting question", date: ago(2), openingLine: "I'll need to sign off on where patient data lives before we go further.", url: "https://mail.example/thread/th1" },
-            { threadId: "th2", subject: "Re: Pilot scope", date: ago(4), openingLine: "Thanks for the outline. We'd rather start with a fixed-price pilot.", url: "https://mail.example/thread/th2" },
-            { threadId: "th3", subject: "Discovery call notes + next steps", date: ago(9), openingLine: "Great talking today. Attaching the intake flow diagram we discussed.", url: "https://mail.example/thread/th3" },
-          ],
-          threadWindowDays: 30,
-          company: {
-            name: "Northwind Health",
-            notionUrl: "https://notion.example/northwind-health",
-            stage: "PROSPECT",
-            website: { url: "https://northwindhealth.example", description: "Community clinics across New England, with same-week appointments and sliding-scale fees." },
-            news: [
-              { title: "Northwind Health opens third Worcester clinic", source: "wbjournal.example", url: "https://wbjournal.example/northwind-clinic", publishedAt: ago(5, "08:00") },
-              { title: "Regional clinics expand telehealth hours", source: "bostonhealth.example", url: "https://bostonhealth.example/telehealth", publishedAt: ago(13, "08:00") },
-            ],
-          },
-          truncatedPages: [],
-          brief: {
-            state: "ready",
-            statements: [
-              { text: "Northwind wants a small fixed-price pilot before committing to the full intake rebuild." },
-              { text: "Your revised SOW with the export work split out hasn't gone to them yet." },
-              { text: "Tomás signs off on hosting, so expect questions about where patient data lives." },
-            ],
-          },
-        },
-        {
-          calendarEventId: "evt-larkspur",
-          title: "Sprint review",
-          startsAt: at("14:00"),
-          endsAt: at("15:00"),
-          attendees: [person("Dana Whitfield", "larkspurlabs.example")],
-          threads: [
-            { threadId: "th4", subject: "Re: Sprint 6 demo", date: ago(3), openingLine: "Can we see export on staging before Thursday?", url: "https://mail.example/thread/th4" },
-            { threadId: "th5", subject: "Search is live", date: ago(5), openingLine: "Nice work on search. The team noticed one sorting issue.", url: "https://mail.example/thread/th5" },
-            { threadId: "th6", subject: "Sprint 6 plan", date: ago(12), openingLine: "Here's the priority list for this sprint.", url: "https://mail.example/thread/th6" },
-            { threadId: "th7", subject: "Invoice question", date: ago(15), openingLine: "Quick check on the November hours.", url: "https://mail.example/thread/th7" },
-          ],
-          threadWindowDays: 30,
-          company: {
-            name: "Larkspur Labs",
-            notionUrl: "https://notion.example/larkspur-labs",
-            stage: "CONTRACT",
-            website: { url: "https://larkspurlabs.example", description: "Larkspur Labs builds lab-scheduling software for research universities." },
-            news: [],
-          },
-          truncatedPages: [],
-          brief: {
-            state: "ready",
-            statements: [
-              { text: "Dana wants to see the export feature on staging before the review." },
-              { text: "Sprint 6 closed with the portal search shipped and one bug carried over." },
-            ],
-          },
-        },
-      ],
-    },
+    dossiers: { status, data: [] }, // live since slice 3b; see test/fixtures/stub for the smoke meetings
     tasks: { status, data: tasks },
     pulse: {
       status,

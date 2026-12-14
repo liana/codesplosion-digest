@@ -40,7 +40,14 @@ export function Dossier({ dossier: d, open, onToggle }: Props) {
           </div>
         </div>
       </summary>
-      <div className="lead"><Brief brief={d.brief} /></div>
+      <div className="lead">
+        <Brief brief={d.brief} />
+        {d.truncatedPages.map((p) => (
+          <p className="trunc" key={p.url}>
+            The brief read only the start of <a href={p.url} target="_blank" rel="noopener noreferrer">{p.title} ↗</a>
+          </p>
+        ))}
+      </div>
       <div className="tiles">
         <div className="tile">
           <h3>Email</h3>
