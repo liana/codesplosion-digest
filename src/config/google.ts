@@ -30,6 +30,10 @@ export const GOOGLE_API = {
   gmail: "https://gmail.googleapis.com/gmail/v1/users/me",
 } as const;
 
+// Gmail web links. authuser is the mail account's own address (read from /profile), so a link opens in the personal
+// account even when the work account is signed in first.
+export const GMAIL_WEB = "https://mail.google.com/mail/";
+
 // Real tasks live in the work account's default list (decided Dec 13). Live smoke tests set
 // DIGEST_TASK_LIST=test and use the test list, found by title, so real tasks never move during testing.
 export const TASK_LISTS = {

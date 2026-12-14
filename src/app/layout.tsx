@@ -5,6 +5,7 @@ import "./globals.css";
 import "./styles/tasks.css";
 import "./styles/pulse.css";
 import "./styles/news.css";
+import "./styles/dossiers.css";
 
 export const metadata: Metadata = { title: "Codesplosion Digest" };
 

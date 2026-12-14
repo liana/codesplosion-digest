@@ -146,7 +146,7 @@ model Priority {
   id             String    @id @default(cuid())
   forDate        String    @unique // the morning it opens on
   draftText      String?
-  draftCitations Json? // PriorityCitation[], every one passed the ID check
+  draftCitations Json? // CitationView[] (src/contracts/views.ts): each passed the ID check, with its task or meeting title as the label
   draftAiCall    AiCall?   @relation(fields: [draftAiCallId], references: [id])
   draftAiCallId  String?   @unique
   text           String? // what the user accepted or typed

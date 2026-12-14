@@ -113,6 +113,8 @@ export const Dossier = z.object({
   threadWindowDays: z.union([z.literal(30), z.literal(90), z.literal(365)]).nullable(), // null: none found
   company: Company.nullable(), // null: personal domain or no match
   brief: BriefView,
+  // Subject pages the brief read only the start of (Notion text past the read limit). Shown, never dropped silently.
+  truncatedPages: z.array(z.object({ title: z.string(), url: z.url() })),
 });
 export type Dossier = z.infer<typeof Dossier>;
 

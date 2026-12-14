@@ -8,6 +8,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import type { SmokeContext } from "./smoke/context.ts";
 import { banner } from "./smoke/banner.ts";
+import { dossiers } from "./smoke/dossiers.ts";
 import { itinerary } from "./smoke/itinerary.ts";
 import { news } from "./smoke/news.ts";
 import { pulse } from "./smoke/pulse.ts";
@@ -68,7 +69,7 @@ let current = "";
 const ok = () => console.log(`  ok  ${current}`);
 
 // Each stream adds its steps in its own module under scripts/smoke/, so no stream edits this runner.
-const STEPS = [banner, itinerary, tasks, pulse, news];
+const STEPS = [banner, itinerary, tasks, pulse, news, dossiers];
 
 async function run() {
   await waitForServer();

@@ -4,7 +4,7 @@ import { GMAIL_LABELS } from "./google.ts";
 
 export type NewsSource =
   | { id: string; name: string; lane: "AI" | "HEALTHCARE" | "HOME_DESIGN"; access: "FEED"; url: string; onlyCategories?: readonly string[]; onlyTitleWords?: readonly string[] }
-  | { id: string; name: string; lane: "AI" | "HEALTHCARE" | "HOME_DESIGN"; access: "INBOX"; label: string };
+  | { id: string; name: string; lane: "AI" | "HEALTHCARE" | "HOME_DESIGN"; access: "INBOX"; label: string; skipFrom?: readonly string[] };
 
 export const NEWS_SOURCES: readonly NewsSource[] = [
   // AI
@@ -14,7 +14,7 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
   { id: "claude-blog", name: "Claude Blog", lane: "AI", access: "FEED", url: "https://claude.com/blog/rss.xml" },
   { id: "paul-duvall", name: "Paul Duvall", lane: "AI", access: "FEED", url: "https://www.paulmduvall.com/feed" },
   // Healthcare. A newsletter with a feed is read from the feed only, so it never appears twice.
-  { id: "healthcare-inbox", name: "Healthcare newsletters", lane: "HEALTHCARE", access: "INBOX", label: GMAIL_LABELS.healthcareNews },
+  { id: "healthcare-inbox", name: "Healthcare newsletters", lane: "HEALTHCARE", access: "INBOX", label: GMAIL_LABELS.healthcareNews, skipFrom: ["Health Tech Nerds"] }, // also arrives by feed; read from the feed only. Matched on the From display name
   { id: "healthcare-oop-inbox", name: "Healthcare newsletters (OOP)", lane: "HEALTHCARE", access: "INBOX", label: GMAIL_LABELS.healthcareOop },
   { id: "stat-health-tech", name: "STAT Health Tech", lane: "HEALTHCARE", access: "FEED", url: "https://www.statnews.com/category/health-tech/feed/" },
   { id: "techcrunch-biotech-health", name: "TechCrunch Biotech & Health", lane: "HEALTHCARE", access: "FEED", url: "https://techcrunch.com/category/biotech-health/feed/" },

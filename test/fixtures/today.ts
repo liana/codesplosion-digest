@@ -54,6 +54,7 @@ export function todaySections(date: string, refreshedAt: string): Sections {
               { title: "Regional clinics expand telehealth hours", source: "bostonhealth.example", url: "https://bostonhealth.example/telehealth", publishedAt: ago(13, "08:00") },
             ],
           },
+          truncatedPages: [],
           brief: {
             state: "ready",
             statements: [
@@ -83,6 +84,7 @@ export function todaySections(date: string, refreshedAt: string): Sections {
             website: { url: "https://larkspurlabs.example", description: "Larkspur Labs builds lab-scheduling software for research universities." },
             news: [],
           },
+          truncatedPages: [],
           brief: {
             state: "ready",
             statements: [
