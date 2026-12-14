@@ -99,6 +99,8 @@ export const BriefView = z.discriminatedUnion("state", [
   z.object({ state: z.literal("pending") }),
   z.object({ state: z.literal("ready"), statements: z.array(BriefStatementView).min(1).max(4) }),
   z.object({ state: z.literal("failed"), message: z.literal("Couldn't write the brief.") }),
+  // No subject pages or email threads to draw from, so no AI call is made.
+  z.object({ state: z.literal("empty"), message: z.literal("No notes or email to brief from yet.") }),
   z.object({ state: z.literal("budget"), message: z.literal("Weekly AI budget reached. Briefs return Monday.") }),
 ]);
 export type BriefView = z.infer<typeof BriefView>;
