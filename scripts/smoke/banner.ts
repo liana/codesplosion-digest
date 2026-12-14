@@ -18,8 +18,11 @@ export async function banner(ctx: SmokeContext) {
   await page.getByText("Invented smoke-test reading, Virgo.").waitFor();
   ctx.ok();
 
-  ctx.step("morning check-in collapses the banner");
+  ctx.step("a check-in never collapses the banner; only Collapse does");
   await page.locator('[data-slot="morning"]').getByRole("button", { name: "Good" }).click();
+  await page.locator('[data-slot="morning"]').getByRole("button", { name: "Good", pressed: true }).waitFor();
+  assert.equal(await page.locator("#strip").count(), 0);
+  await page.getByRole("button", { name: /Collapse/ }).click();
   await page.locator("#strip").waitFor();
   assert.match((await page.locator("#strip").textContent()) ?? "", /Morning\s*😊/);
   ctx.ok();
@@ -28,8 +31,8 @@ export async function banner(ctx: SmokeContext) {
   await page.getByRole("button", { name: /Expand/ }).click();
   await page.locator("#banner").waitFor();
   await page.locator('[data-slot="evening"]').getByRole("button", { name: "Okay" }).click();
-  await page.locator("#strip").waitFor();
-  await page.getByRole("button", { name: /Expand/ }).click();
+  await page.locator('[data-slot="evening"]').getByRole("button", { name: "Okay", pressed: true }).waitFor();
+  assert.equal(await page.locator("#strip").count(), 0);
   assert.deepEqual(await halves(page, ctx.todayKey), ["rgb(141, 181, 150)", "rgb(220, 229, 214)"]);
   ctx.ok();
 

@@ -9,7 +9,7 @@ import { useShutdown } from "../hooks/useShutdown.ts";
 import { useTasks } from "../hooks/useTasks.ts";
 import { dayChanged, dayKey, minutesNow, minutesOf } from "../lib/dates.ts";
 import { TODAY } from "../config/today.ts";
-import { bannerDefaultExpanded } from "../lib/workday.ts";
+import { bannerReopens } from "../lib/workday.ts";
 import { ContextBanner } from "./ContextBanner.tsx";
 import { Header } from "./Header.tsx";
 import { Rail } from "./Rail.tsx";
@@ -34,13 +34,13 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
   const [forcedShutdown, setForcedShutdown] = useState(false);
   const [expanded, setExpanded] = useState(view.banner.defaultExpanded);
 
-  // Recompute the banner's default when a check-in changes or the clock crosses reopen time. A hand toggle holds until then.
-  const { morning, evening } = banner.today;
-  const inputs = `${morning}|${evening}|${minutesNow(now) >= minutesOf(TODAY.banner.reopenAt)}`;
-  const [seen, setSeen] = useState(inputs);
-  if (seen !== inputs) {
-    setSeen(inputs);
-    setExpanded(bannerDefaultExpanded(now, { morning, evening }));
+  // Only the user collapses the banner (decided Dec 13): a check-in never closes it. Crossing the reopen time opens it once
+  // for the evening check-in; the user's own toggle holds otherwise.
+  const pastReopen = minutesNow(now) >= minutesOf(TODAY.banner.reopenAt);
+  const [wasPastReopen, setWasPastReopen] = useState(pastReopen);
+  if (wasPastReopen !== pastReopen) {
+    setWasPastReopen(pastReopen);
+    if (bannerReopens(wasPastReopen, pastReopen, banner.today.evening)) setExpanded(true);
   }
 
   const refreshAll = async () => {

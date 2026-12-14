@@ -19,7 +19,7 @@ Top nav: **Today | AI | Healthcare | Home & Design**.
 ### Today: a day itinerary in two columns (decided Dec 13, replacing the accordion stack)
 The design was worked through in mockups and locked Dec 13; the lane briefs carry the final mockup.
 
-- **Context banner:** collapses to a one-line strip. It is open until the morning check-in is recorded, then collapsed, and it reopens at 4:30 PM for the evening check-in.
+- **Context banner:** collapses to a one-line strip. A page opened before the morning check-in, or after 4:30 PM before the evening one, shows it open. While the page is open, only Liana collapses it: a check-in never does. It opens on its own at 4:30 PM for the evening check-in (decided Dec 13).
 - **Main rail:** the things with a clock time, in order. Each meeting's dossier sits at its start time and Shutdown at 4:30 PM, with a "now" line that moves once a minute.
 - **All-day column:** Top priority (last night's choice, editable), Today's Google Tasks with completion checkboxes, and Pulse as one compact card (Anthropic usage and cost, Claude Code context use, recent GitHub activity). On narrow screens it stacks above the rail.
 

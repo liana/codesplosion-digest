@@ -26,6 +26,12 @@ export function bannerDefaultExpanded(now: Date, today: MoodSlots): boolean {
   return minutesNow(now) >= minutesOf(TODAY.banner.reopenAt) && today.evening === null;
 }
 
+// While the page is open the banner never closes on its own: it opens once, when the clock crosses the reopen time with no
+// evening check-in yet. Everything else is the user's toggle (decided Dec 13).
+export function bannerReopens(wasPastReopen: boolean, isPastReopen: boolean, evening: number | null): boolean {
+  return !wasPastReopen && isPastReopen && evening === null;
+}
+
 // A dossier is open until its meeting ends.
 export function dossierPast(endsAt: string, now: Date): boolean {
   return Date.parse(endsAt) <= now.getTime();

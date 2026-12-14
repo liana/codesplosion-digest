@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bannerDefaultExpanded, dossierPast, shutdownOpen, sunPosition } from "./workday.ts";
+import { bannerDefaultExpanded, bannerReopens, dossierPast, shutdownOpen, sunPosition } from "./workday.ts";
 
 // Dec 14, 2026 is a Monday; Dec 12 is a Saturday.
 const at = (day: number, h: number, m = 0) => new Date(2026, 11, day, h, m);
@@ -42,4 +42,12 @@ test("the sun is set outside work hours and all weekend", () => {
   assert.equal(sunPosition(at(14, 7)).lift, -1);
   assert.equal(sunPosition(at(14, 17)).lift, -1);
   assert.equal(sunPosition(at(12, 12, 30)).lift, -1); // Saturday midday
+});
+
+test("while the page is open the banner only opens, once, when the clock crosses reopen time with no evening check-in", () => {
+  assert.equal(bannerReopens(false, true, null), true);
+  assert.equal(bannerReopens(false, true, 4), false); // evening already recorded
+  assert.equal(bannerReopens(true, true, null), false); // already past: the user's toggle holds
+  assert.equal(bannerReopens(false, false, null), false);
+  assert.equal(bannerReopens(true, false, null), false); // midnight rollover never closes it
 });
