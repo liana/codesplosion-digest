@@ -74,11 +74,11 @@ export async function tasks(ctx: SmokeContext) {
   await page.getByText(/Dated tasks moved to/).waitFor();
   await page.waitForFunction(() => /2 of 3 done/.test(document.body.textContent ?? ""));
   await page.getByText("Someday shelf project").waitFor(); // the undated task stays, unmoved
-  assert.equal(await page.getByText("Send the invoice reminder").count(), 0);
+  assert.equal(await page.locator('[data-task="s-send"]').count(), 0); // the draft below also names this task
   await page.reload();
   await page.getByText("What shipped today").waitFor();
   await page.getByText(/Dated tasks moved to/).waitFor();
-  assert.equal(await page.getByText("Send the invoice reminder").count(), 0);
+  assert.equal(await page.locator('[data-task="s-send"]').count(), 0); // the draft below also names this task
   ctx.ok();
 
   ctx.step("tomorrow's priority is saved only when accepted");
@@ -86,7 +86,9 @@ export async function tasks(ctx: SmokeContext) {
   await tomorrow.fill("Ship the revised proposal");
   await page.reload();
   await page.getByText("What shipped today").waitFor();
-  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), ""); // typed but never accepted
+  // Typed but never accepted, so the field shows the AI draft (made when Shutdown first opened), not the typed line.
+  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), "Start with Send the invoice reminder before Kickoff with Marlow Robotics.");
+  await page.getByText(/Drafted from: task “Send the invoice reminder” · meeting “Kickoff with Marlow Robotics”/).waitFor();
   await page.getByLabel("Tomorrow's priority").fill("Ship the revised proposal");
   await page.getByRole("button", { name: "Save priority" }).click();
   await page.getByText(`saved for ${next}`).waitFor();

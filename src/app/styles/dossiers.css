@@ -1,1 +1,3 @@
-/* Slice 3b: live dossier styles (truncated-page note, brief states). Owned by the 3b lane. */
+/* Slice 3b: live dossier styles (truncated-page note under the brief). Owned by the 3b lane. */
+.dz .lead .trunc { margin: 0.5rem 0 0; font: 400 0.8rem/1.4 var(--body); color: var(--moss-soft); letter-spacing: 0; }
+.dz .lead .trunc a { color: var(--stem-deep); text-decoration: underline; text-underline-offset: 2px; }

@@ -1,6 +1,6 @@
 "use client";
 // The Shutdown card: the shipped note, roll-forward, tomorrow's priority and the shutdown record.
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { Section } from "../lib/view-types.ts";
 import { postJson } from "./postJson.ts";
 import { runRollForward } from "./rollForwardFlow.ts";
@@ -16,6 +16,15 @@ export function useShutdown(initial: Section<"shutdown">) {
     const res = await postJson<Section<"shutdown">>("/api/refresh", { scope: "SHUTDOWN" });
     if (res.ok) setSection(res.data);
   }, []);
+
+  // Asks once per day for tomorrow's priority draft. A failed draft leaves the field empty to type, so it is not asked for again.
+  const asked = useRef<string | null>(null);
+  const requestDraft = useCallback(async () => {
+    const forDate = section.data.tomorrow.forDate;
+    if (asked.current === forDate) return;
+    asked.current = forDate;
+    await refresh();
+  }, [section.data.tomorrow.forDate, refresh]);
 
   const saveNote = useCallback(async (note: string) => {
     setError(null);
@@ -50,6 +59,6 @@ export function useShutdown(initial: Section<"shutdown">) {
     else await refresh();
   }, [date, refresh]);
 
-  return { section, error, refresh, saveNote, rollForward, savePriority, shutDown };
+  return { section, error, refresh, requestDraft, saveNote, rollForward, savePriority, shutDown };
 }
 export type ShutdownControls = ReturnType<typeof useShutdown>;

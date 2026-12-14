@@ -4,8 +4,11 @@ import { tempDb } from "../../test/db.ts";
 import { fakeTasksClient, task } from "../../test/fake-tasks-client.ts";
 import { ShippedNote } from "../contracts/requests.ts";
 import type { Commit } from "../lib/view-types.ts";
-import { acceptPriority } from "./priority.ts";
-import { getShutdownSection, saveShippedNote, shutdownNow } from "./shutdown.ts";
+import { json, scriptedClient } from "../../test/ai-stub.ts";
+import type { CalendarClient, RawEvent } from "../contracts/calendar-client.ts";
+import { GoogleSignInNeeded, type TasksClient } from "../contracts/tasks-client.ts";
+import { acceptPriority, getPriorityView } from "./priority.ts";
+import { getShutdownSection, refreshShutdownWith, saveShippedNote, shutdownNow } from "./shutdown.ts";
 
 const friday = new Date(2026, 11, 11, 16, 30);
 const commit: Commit = { repo: "demo-repo", sha: "abc1234", message: "Add the export job", url: "https://git.example/demo-repo/abc1234", at: "2026-12-11T09:00:00-05:00" };
@@ -119,6 +122,110 @@ test("shutdown and the shipped note refuse a date later than the server's today"
     await assert.rejects(saveShippedNote(db, "2026-12-12", "Early", friday), /hasn't started/);
     assert.equal(await db.day.findUnique({ where: { date: "2026-12-12" } }), null);
     await saveShippedNote(db, "2026-12-11", "Today is fine", friday);
+  } finally {
+    await cleanup();
+  }
+});
+
+// ── Tomorrow's priority draft ──────────────────────────────
+
+const meeting = (id: string, extra: Partial<RawEvent> = {}): RawEvent => ({ id, title: `Meeting ${id}`, startsAt: "2026-12-14T10:00:00-05:00", endsAt: "2026-12-14T11:00:00-05:00", allDay: false, attendees: [], ...extra });
+const draftReply = (text: string, citations: { kind: string; id: string }[]) => scriptedClient({ text: json({ text, citations }) });
+
+test("shutdown drafts tomorrow's priority once from open tasks, tomorrow's timed meetings and what shipped, with titles as labels", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("a", "2026-12-11", "2026-12-11"), task("b", "2026-12-11")]);
+    const asked: { from: Date; to: Date }[] = [];
+    const calendar: CalendarClient = { listEvents: async (q) => (asked.push(q), [meeting("m1"), meeting("allday", { allDay: true }), meeting("no", { attendees: [{ email: "me@x.example", name: null, self: true, response: "declined" }] })]) };
+    const ai = draftReply("Finish Task b before Meeting m1.", [{ kind: "task", id: "b" }, { kind: "meeting", id: "m1" }, { kind: "task", id: "invented" }]);
+    await saveShippedNote(db, "2026-12-11", "Wrapped the export");
+    const deps = { tasks: client, commitsFor: async () => [commit], calendar, ai };
+    const section = await refreshShutdownWith(db, friday, deps);
+    assert.deepEqual(section.data.tomorrow.draft, {
+      text: "Finish Task b before Meeting m1.",
+      citations: [{ kind: "task", id: "b", label: "Task b" }, { kind: "meeting", id: "m1", label: "Meeting m1" }], // the invented ID failed the ID check
+    });
+    assert.equal(section.data.tomorrow.text, null);
+    assert.equal(asked[0].from.getDate(), 14); // the next business day, Monday
+    const sent = ai.requests[0].user;
+    assert.match(sent, /task b \| Task b \| due 2026-12-11/);
+    assert.match(sent, /meeting m1 \| Meeting m1/);
+    assert.doesNotMatch(sent, /allday|meeting no/);
+    assert.match(sent, /Task a/); // shipped
+    assert.match(sent, /Add the export job/);
+    assert.match(sent, /Wrapped the export/);
+    const row = await db.priority.findUniqueOrThrow({ where: { forDate: "2026-12-14" } });
+    assert.ok(row.draftAiCallId);
+    assert.equal(row.text, null); // a draft is never saved as the priority
+    await refreshShutdownWith(db, friday, deps);
+    assert.equal(ai.requests.length, 1, "drafted once");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("no draft is made when the day already has a priority, when tasks or Calendar can't be read, or when there is nothing to cite", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("b", "2026-12-11")]);
+    const calendar: CalendarClient = { listEvents: async () => [] };
+    const ai = draftReply("Do b.", [{ kind: "task", id: "b" }]);
+    await acceptPriority(db, "2026-12-14", "Mine", friday);
+    assert.equal((await refreshShutdownWith(db, friday, { tasks: client, commitsFor: async () => [], calendar, ai })).data.tomorrow.draft, null);
+
+    const down: CalendarClient = { listEvents: async () => { throw new GoogleSignInNeeded("work"); } };
+    await db.priority.deleteMany();
+    const failed = await refreshShutdownWith(db, friday, { tasks: client, commitsFor: async () => [], calendar: down, ai });
+    assert.equal(failed.data.tomorrow.draft, null);
+    assert.deepEqual(failed.status.failures.map((f) => f.source), ["Google Calendar"]);
+
+    const broken: TasksClient = { list: async () => { throw new Error("down"); }, complete: async () => {}, setDue: async () => {} };
+    await refreshShutdownWith(db, friday, { tasks: broken, commitsFor: async () => [], calendar, ai });
+
+    const empty = fakeTasksClient([]).client;
+    await refreshShutdownWith(db, friday, { tasks: empty, commitsFor: async () => [], calendar, ai });
+    assert.equal(ai.requests.length, 0);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("a failed draft leaves the field empty, a repeat of a permanent failure is not sent again, and a budget refusal can retry", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("b", "2026-12-11")]);
+    const calendar: CalendarClient = { listEvents: async () => [] };
+    const deps = (ai: ReturnType<typeof draftReply>) => ({ tasks: client, commitsFor: async () => [], calendar, ai });
+    const bad = draftReply("Do it.", [{ kind: "task", id: "nope" }]); // every citation fails the ID check
+    assert.equal((await refreshShutdownWith(db, friday, deps(bad))).data.tomorrow.draft, null);
+    await refreshShutdownWith(db, friday, deps(bad));
+    assert.equal(bad.requests.length, 1);
+    assert.equal((await db.aiCall.findFirstOrThrow()).outcome, "ID_FAIL");
+
+    await db.aiCall.deleteMany();
+    await db.aiCall.create({ data: { task: "TOMORROW_PRIORITY", tier: "FAST", model: "m", effort: "low", promptVersion: "p", inputHash: "spent", costMicroUsd: 1_500_000, outcome: "OK", createdAt: friday } });
+    const good = draftReply("Do Task b.", [{ kind: "task", id: "b" }]);
+    assert.equal((await refreshShutdownWith(db, friday, deps(good))).data.tomorrow.draft, null);
+    await db.aiCall.deleteMany({ where: { inputHash: "spent" } });
+    assert.equal((await refreshShutdownWith(db, friday, deps(good))).data.tomorrow.draft?.text, "Do Task b.");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("accepting the draft saves its text as the priority", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("b", "2026-12-11")]);
+    const calendar: CalendarClient = { listEvents: async () => [] };
+    await refreshShutdownWith(db, friday, { tasks: client, commitsFor: async () => [], calendar, ai: draftReply("Do Task b.", [{ kind: "task", id: "b" }]) });
+    const draft = (await getPriorityView(db, "2026-12-14")).draft;
+    assert.ok(draft);
+    await acceptPriority(db, "2026-12-14", draft.text, friday);
+    const view = await getPriorityView(db, "2026-12-14");
+    assert.equal(view.text, "Do Task b.");
+    assert.equal(view.acceptedAt, friday.toISOString());
   } finally {
     await cleanup();
   }

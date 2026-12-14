@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { ShutdownControls } from "../hooks/useShutdown.ts";
 import { tasksFailure } from "../lib/shutdown-view.ts";
 import { clockText, hhmmText, longDay, weekdayName } from "../lib/dates.ts";
@@ -15,7 +15,14 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
   const commits = data.shippedCommits.length;
   const t = data.tomorrow;
   const [note, setNote] = useState(data.shippedNote ?? "");
-  const [priority, setPriority] = useState(t.text ?? t.draft?.text ?? "");
+  // What the user typed, or null until they type. Until then the field shows the saved priority, or the draft when it arrives.
+  const [typed, setTyped] = useState<string | null>(null);
+  const priority = typed ?? t.text ?? t.draft?.text ?? "";
+  const needsDraft = open && t.text === null && t.draft === null;
+  const { requestDraft } = shutdown;
+  useEffect(() => {
+    if (needsDraft) void requestDraft();
+  }, [needsDraft, requestDraft]);
   const tasksDown = tasksFailure(section.status.failures);
   const shutAt = data.shutdownAt ? clockText(new Date(data.shutdownAt)) : null;
   return (
@@ -69,7 +76,7 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
               )}
               <div className="tomorrow">
                 <h3 className="label">Tomorrow&apos;s priority · {t.text ? `saved for ${next}` : `for ${next}`}</h3>
-                <textarea className="note-in" maxLength={200} rows={2} value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Tomorrow's priority" placeholder="What is the one thing for tomorrow?" />
+                <textarea className="note-in" maxLength={200} rows={2} value={priority} onChange={(e) => setTyped(e.target.value)} aria-label="Tomorrow's priority" placeholder="What is the one thing for tomorrow?" />
                 {!t.text && t.draft && priority === t.draft.text && (
                   <p className="cites">Drafted from: {t.draft.citations.map((c) => `${c.kind} “${c.label}”`).join(" · ")}</p>
                 )}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TodayView } from "../contracts/views.ts";
 import { useBanner } from "../hooks/useBanner.ts";
 import { useClock } from "../hooks/useClock.ts";
+import { useDossiers } from "../hooks/useDossiers.ts";
 import { usePriority } from "../hooks/usePriority.ts";
 import { useShutdown } from "../hooks/useShutdown.ts";
 import { useTasks } from "../hooks/useTasks.ts";
@@ -20,6 +21,7 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
   const { banner, refreshing, settled, refresh, setMood, moodError } = useBanner(view.banner);
   const tasks = useTasks(view.tasks);
   const shutdown = useShutdown(view.shutdown);
+  const dossiers = useDossiers(view.dossiers);
   const priority = usePriority(view.priority);
   const router = useRouter();
   const reloadedFor = useRef<string | null>(null);
@@ -45,7 +47,7 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
 
   const refreshAll = async () => {
     setManual({}); // a refresh resets dossiers to open-until-the-meeting-ends
-    await Promise.all([refresh(), tasks.refresh(), shutdown.refresh()]);
+    await Promise.all([refresh(), tasks.refresh(), shutdown.refresh(), dossiers.refresh()]);
   };
 
   // A completed task also changes what shipped and the unfinished count; roll-forward refreshes both sections itself, even when it fails partway.
@@ -61,9 +63,10 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
       <Header current="/" refreshedAt={banner.status.refreshedAt} refreshing={refreshing} onRefresh={refreshAll} />
       <main>
         <ContextBanner banner={banner} now={now} expanded={expanded} moodError={moodError} weatherSettled={settled} onToggle={() => setExpanded((e) => !e)} onMood={setMood} />
+        {dossiers.section.status.failures.map((f) => <p className="status problem-line" key={f.source}>{f.message}</p>)}
         <div className="layout">
           <Rail
-            dossiers={view.dossiers.data}
+            dossiers={dossiers.section.data}
             shutdown={shutdown}
             now={now}
             manual={manual}
