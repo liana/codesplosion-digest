@@ -1,4 +1,4 @@
-// Slice 4a: the three newsletter pages on fixture feeds. Dates in test/fixtures/stub/feeds.mjs are relative to the run.
+// Slices 4a and 4b: the three newsletter pages on fixture feeds and invented newsletter mail. Dates in test/fixtures/stub/feeds.mjs are relative to the run.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import nodePath from "node:path";
@@ -38,14 +38,25 @@ export async function news(ctx: SmokeContext) {
   assert.match((await flag.locator(".nv-flag").textContent()) ?? "", /Nothing in 30 days/);
   assert.equal(await ai.page.locator(".nv-key li:not(.nv-stale) .nv-flag").count(), 0);
   assert.equal(await ai.page.locator(".nv-card .nv-summary", { hasText: "<" }).count(), 0);
+  // An inbox issue sits beside the feed items, with its sender as the source, its opening lines decoded, and a link to Gmail.
+  const issue = ai.page.locator(".nv-card", { hasText: "Smoke inbox issue: grading agents in practice" });
+  assert.equal(await issue.locator(".nv-source").textContent(), "Invented Agent Weekly");
+  assert.equal(await issue.locator(".nv-summary").textContent(), "Opening lines of the invented issue on how it's graded & why.");
+  const gmailLink = (await issue.locator("a").getAttribute("href")) ?? "";
+  assert.match(gmailLink, /^https:\/\/mail\.google\.com\/mail\/\?authuser=someone%40example\.com#all\/smokeai1$/);
+  assert.equal(await issue.locator("a").getAttribute("target"), "_blank");
+  assert.equal(await ai.page.locator(".nv-key li", { hasText: "AI newsletters" }).locator(".nv-flag").count(), 0);
   await ai.context.close();
   ctx.ok();
 
-  ctx.step("Healthcare names the failing feed, drops the script link, and Refresh posts its scope");
+  ctx.step("Healthcare names the failing feed, shows an OOP issue, skips a Health Tech Nerds email, drops the script link, and Refresh posts its scope");
   const health = await openLane(ctx, "/healthcare");
   await health.page.locator(".nv-hero").waitFor();
   await health.page.getByText("TechCrunch Biotech & Health didn't load.").waitFor();
-  assert.deepEqual(await texts(health.page, ".nv-title"), ["Invented report on a hospital scheduling tool", "Invented weekly reads for health tech"]);
+  assert.deepEqual(await texts(health.page, ".nv-title"), ["Invented report on a hospital scheduling tool", "Smoke OOP issue: a bill nobody could read", "Invented weekly reads for health tech"]);
+  const oop = health.page.locator(".nv-card", { hasText: "Smoke OOP issue" });
+  assert.equal(await oop.locator(".nv-source").textContent(), "Out of Pocket Invented");
+  assert.equal(await health.page.getByText("Smoke skipped issue from the nerds list").count(), 0); // Health Tech Nerds is read from its feed only
   assert.equal(await health.page.locator('a[href^="javascript:"]').count(), 0);
   const posted = health.page.waitForRequest((r) => r.url().endsWith("/api/refresh") && r.method() === "POST");
   await health.page.getByRole("button", { name: "Refresh" }).click();

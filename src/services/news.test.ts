@@ -2,8 +2,11 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { NEWS } from "../config/news-sources.ts";
+import type { GmailNewsClient, RawMessage } from "../contracts/gmail-client.ts";
+import { GoogleError } from "../lib/google/errors.ts";
+import { GoogleSignInNeeded } from "../contracts/tasks-client.ts";
 import { tempDb } from "../../test/db.ts";
-import { getNewsPage, refreshNews } from "./news.ts";
+import { getNewsPage, refreshNews as refresh } from "./news.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -12,6 +15,21 @@ const fixture = (name: string) => readFileSync(new URL(`../../test/fixtures/feed
 const xml = (name: string) => () => new Response(fixture(name), { status: 200 });
 const NOW = new Date("2026-12-09T12:00:00Z");
 const DAY = 864e5;
+
+// A Gmail stub keyed by label name. Feed tests get a mailbox with nothing in it.
+const inbox = (byLabel: Record<string, RawMessage[] | Error> = {}, calls: { label: string; after: Date; max: number }[] = []): GmailNewsClient => ({
+  async listLabel(q) {
+    calls.push(q);
+    const got = byLabel[q.label] ?? [];
+    if (got instanceof Error) throw got;
+    return got;
+  },
+});
+const refreshNews = (db: Parameters<typeof refresh>[0], lane: Parameters<typeof refresh>[1], now: Date, news: GmailNewsClient = inbox()) => refresh(db, lane, now, news);
+const msg = (n: number, over: Partial<RawMessage> = {}): RawMessage => ({
+  id: `m${n}`, subject: `Issue ${n}`, senderName: "Invented Weekly", senderEmail: "hello@weekly.example", date: new Date(NOW.getTime() - n * 36e5).toISOString(),
+  snippet: `Opening lines of issue ${n}.`, url: `https://mail.example/#all/m${n}`, ...over,
+});
 
 // Maps each source's hostname to a handler and counts requests per host.
 function stub(handlers: Record<string, () => Response>) {
@@ -132,8 +150,8 @@ test("a source with no item in staleDays, or never, is flagged on its page", asy
     stub(aiFeeds);
     await refreshNews(db, "AI", NOW);
     const fresh = await getNewsPage(db, "AI", NOW);
-    assert.deepEqual(fresh.staleSources.map((s) => s.sourceId), ["paul-duvall"]); // 503: never published anything
-    assert.equal(fresh.staleSources[0].lastPublishedAt, null);
+    assert.deepEqual(fresh.staleSources.map((s) => s.sourceId), ["ai-inbox", "paul-duvall"]); // an empty mailbox and a 503: never published anything
+    assert.equal(fresh.staleSources[1].lastPublishedAt, null);
     const month = await getNewsPage(db, "AI", new Date(NOW.getTime() + (NEWS.staleDays + 2) * DAY));
     const quiet = month.staleSources.find((s) => s.sourceId === "simon-willison");
     assert.equal(quiet?.lastPublishedAt, "2026-12-08T10:00:00.000Z");
@@ -272,5 +290,94 @@ test("items dated more than a day ahead are skipped and do not advance lastPubli
     stub({ ...quietAi, "claude.com": ok(feed([{ title: "Near future", date: near }])) });
     await refreshNews(db, "AI", NOW);
     assert.equal((await db.sourceStatus.findUnique({ where: { sourceId: "claude-blog" } }))?.lastPublishedAt?.toISOString(), NOW.toISOString());
+  } finally { await cleanup(); }
+});
+
+const AI_LABEL = "Newsletters/AI News";
+const HC_LABEL = "Newsletters/Healthcare News";
+const OOP_LABEL = "Newsletters/Healthcare News/OOP";
+
+test("inbox sources store INBOX items with the sender, snippet and Gmail link, and read each label for keepDays up to maxPerSource", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub(aiFeeds);
+    const calls: { label: string; after: Date; max: number }[] = [];
+    const page = await refreshNews(db, "AI", NOW, inbox({ [AI_LABEL]: [msg(1), msg(2, { senderName: null, senderEmail: "bare@weekly.example", subject: "" })] }, calls));
+    assert.deepEqual(calls.map((c) => [c.label, c.max, c.after.toISOString()]), [[AI_LABEL, NEWS.maxPerSource, new Date(NOW.getTime() - NEWS.keepDays * DAY).toISOString()]]);
+    const rows = await db.newsItem.findMany({ where: { access: "INBOX" }, orderBy: { url: "asc" } });
+    assert.deepEqual(rows.map((r) => [r.sourceId, r.lane, r.title, r.summary, r.sender, r.url]), [
+      ["ai-inbox", "AI", "Issue 1", "Opening lines of issue 1.", "Invented Weekly", "https://mail.example/#all/m1"],
+      ["ai-inbox", "AI", "(no subject)", "Opening lines of issue 2.", "bare@weekly.example", "https://mail.example/#all/m2"],
+    ]);
+    const shown = page.items.find((i) => i.title === "Issue 1")!;
+    assert.deepEqual([shown.access, shown.sender, shown.sourceName], ["INBOX", "Invented Weekly", "AI newsletters"]);
+    assert.equal(page.items.some((i) => i.access === "FEED"), true); // beside the feed items
+    const status = await db.sourceStatus.findUnique({ where: { sourceId: "ai-inbox" } });
+    assert.equal(status?.lastPublishedAt?.toISOString(), msg(1).date);
+    assert.equal(page.staleSources.some((s) => s.sourceId === "ai-inbox"), false);
+    await refreshNews(db, "AI", NOW, inbox({ [AI_LABEL]: [msg(1), msg(2)] }));
+    assert.equal(await db.newsItem.count({ where: { access: "INBOX" } }), 2); // a second refresh adds no duplicates
+  } finally { await cleanup(); }
+});
+
+test("a message from a skipFrom sender is dropped, matched case-insensitively on the display name, and OOP is read as its own label", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub({ "www.statnews.com": down, "techcrunch.com": down, "rss.beehiiv.com": down });
+    const calls: { label: string }[] = [];
+    await refreshNews(db, "HEALTHCARE", NOW, inbox({
+      [HC_LABEL]: [msg(1, { senderName: "health tech NERDS", url: "https://mail.example/#all/skip" }), msg(2, { senderName: "Clinic Notes" })],
+      [OOP_LABEL]: [msg(3, { senderName: "Health Tech Nerds" })], // OOP has no skipFrom
+    }, calls as never));
+    assert.deepEqual(calls.map((c) => c.label).sort(), [HC_LABEL, OOP_LABEL]);
+    const rows = await db.newsItem.findMany({ orderBy: { url: "asc" } });
+    assert.deepEqual(rows.map((r) => [r.sourceId, r.sender]), [["healthcare-inbox", "Clinic Notes"], ["healthcare-oop-inbox", "Health Tech Nerds"]]);
+  } finally { await cleanup(); }
+});
+
+test("an inbox item never takes over a url another source owns", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub(aiFeeds);
+    await db.newsItem.create({ data: { sourceId: "claude-blog", lane: "AI", access: "FEED", title: "Owned", summary: "", url: "https://mail.example/#all/m1", publishedAt: NOW } });
+    await refreshNews(db, "AI", NOW, inbox({ [AI_LABEL]: [msg(1)] }));
+    const row = await db.newsItem.findUnique({ where: { url: "https://mail.example/#all/m1" } });
+    assert.deepEqual([row?.sourceId, row?.title, row?.access], ["claude-blog", "Owned", "FEED"]);
+    assert.equal((await db.sourceStatus.findUnique({ where: { sourceId: "ai-inbox" } }))?.lastPublishedAt, null);
+  } finally { await cleanup(); }
+});
+
+test("a failing inbox source is named in the status, records its error, and never blocks the feeds", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub(aiFeeds);
+    const page = await refreshNews(db, "AI", NOW, inbox({ [AI_LABEL]: new GoogleError("Gmail answered 500.") }));
+    assert.deepEqual(page.status.failures.map((f) => [f.source, f.message]), [["AI newsletters", "Gmail answered 500."], ["Paul Duvall", "Paul Duvall didn't load. Refresh to try again."]]);
+    assert.ok(page.items.some((i) => i.sourceId === "simon-willison"));
+    assert.match((await db.sourceStatus.findUnique({ where: { sourceId: "ai-inbox" } }))?.lastError ?? "", /500/);
+    const other = await refreshNews(db, "AI", new Date(NOW.getTime() + 1000), inbox({ [AI_LABEL]: new Error("secret detail") }));
+    assert.equal(other.status.failures[0].message, "AI newsletters didn't load. Refresh to try again.");
+  } finally { await cleanup(); }
+});
+
+test("a missing or revoked mail token shows the sign-in command", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub(aiFeeds);
+    const page = await refreshNews(db, "AI", NOW, inbox({ [AI_LABEL]: new GoogleSignInNeeded("mail") }));
+    assert.match(page.status.failures[0].message, /^Google sign-in needed: run /);
+    assert.equal(page.status.failures[0].source, "AI newsletters");
+  } finally { await cleanup(); }
+});
+
+test("an inbox source with nothing in staleDays is flagged, and old inbox items are pruned with the feeds", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub(aiFeeds);
+    await db.newsItem.create({ data: { sourceId: "ai-inbox", lane: "AI", access: "INBOX", title: "Old", summary: "", url: "https://mail.example/#all/old", sender: "X", publishedAt: new Date(NOW.getTime() - (NEWS.keepDays + 1) * DAY) } });
+    await refreshNews(db, "AI", NOW, inbox({ [AI_LABEL]: [msg(1)] }));
+    assert.equal(await db.newsItem.count({ where: { url: "https://mail.example/#all/old" } }), 0);
+    const month = await getNewsPage(db, "AI", new Date(NOW.getTime() + (NEWS.staleDays + 2) * DAY));
+    assert.ok(month.staleSources.some((s) => s.sourceId === "ai-inbox"));
   } finally { await cleanup(); }
 });

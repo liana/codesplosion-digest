@@ -1,16 +1,18 @@
-// Slice 4a. The three newsletter pages. 4a reads the FEED sources in src/config/news-sources.ts;
-// 4b adds the INBOX sources. Items are stored as NewsItem rows so a page opens without refetching.
-import { NEWS, NEWS_SOURCES } from "../config/news-sources.ts";
+// The three newsletter pages. FEED sources in src/config/news-sources.ts are fetched over HTTP (4a); INBOX sources are
+// read from the personal Gmail account's newsletter labels (4b). Items are stored as NewsItem rows so a page opens without refetching.
+import { NEWS } from "../config/news-sources.ts";
+import type { GmailNewsClient } from "../contracts/gmail-client.ts";
 import { dayKey } from "../lib/dates.ts";
 import type { Db } from "../lib/db.ts";
 import { politeFetch } from "../lib/fetch.ts";
+import { googleMessage } from "../lib/google/errors.ts";
+import { getGmailNewsClient } from "../lib/google/index.ts";
 import type { NewsLane, NewsPageView, SourceFailure } from "../lib/view-types.ts";
 import { parseNewsFeed, type ParsedItem } from "./feeds/parse.ts";
-import { feedSources, type FeedSource } from "./feeds/sources.ts";
+import { feedSources, inboxSources, laneSources, type FeedSource, type InboxSource } from "./feeds/sources.ts";
 
 const DAY_MS = 864e5;
 
-const laneSources = (lane: NewsLane) => NEWS_SOURCES.filter((s) => s.lane === lane);
 const scopeOf = (lane: NewsLane) => `NEWS_${lane}` as const;
 
 // A feed answer is read as a stream and abandoned once it passes NEWS.maxFeedBytes.
@@ -53,17 +55,30 @@ async function readFeed(source: FeedSource, now: Date): Promise<ParsedItem[]> {
     .map((i) => (i.publishedAt && i.publishedAt > now ? { ...i, publishedAt: now } : i));
 }
 
-async function storeSource(db: Db, lane: NewsLane, source: FeedSource, items: ParsedItem[], now: Date): Promise<void> {
-  const dated = items.filter((i): i is ParsedItem & { publishedAt: Date } => i.publishedAt !== null).sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+// What is stored for one item. Inbox items carry the sender's name (or address).
+type StoredItem = Pick<ParsedItem, "title" | "summary" | "url" | "publishedAt"> & { sender?: string };
+
+// The inbox messages of one source, as stored items. A message from a skipFrom sender is dropped (that newsletter is read from its feed).
+async function readInbox(source: InboxSource, news: GmailNewsClient, now: Date): Promise<StoredItem[]> {
+  const after = new Date(now.getTime() - NEWS.keepDays * DAY_MS);
+  const messages = await news.listLabel({ label: source.label, after, max: NEWS.maxPerSource });
+  const skip = (source.skipFrom ?? []).map((s) => s.toLowerCase());
+  return messages
+    .filter((m) => !skip.some((s) => (m.senderName ?? "").toLowerCase().includes(s)))
+    .map((m) => ({ title: m.subject || "(no subject)", summary: m.snippet, url: m.url, publishedAt: new Date(m.date), sender: m.senderName ?? m.senderEmail }));
+}
+
+async function storeSource(db: Db, lane: NewsLane, source: { id: string }, items: StoredItem[], now: Date, access: "FEED" | "INBOX" = "FEED"): Promise<void> {
+  const dated = items.filter((i): i is StoredItem & { publishedAt: Date } => i.publishedAt !== null).sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
   const cutoff = new Date(now.getTime() - NEWS.keepDays * DAY_MS);
   const elsewhere = new Set<string>(); // urls that already belong to another source; never taken over, never counted here
   for (const i of dated.filter((d) => d.publishedAt >= cutoff).slice(0, NEWS.maxPerSource)) {
-    const fresh = { title: i.title, summary: i.summary, publishedAt: i.publishedAt };
+    const fresh = { title: i.title, summary: i.summary, publishedAt: i.publishedAt, ...(access === "INBOX" ? { sender: i.sender ?? null } : {}) };
     const existing = await db.newsItem.findUnique({ where: { url: i.url } });
     if (existing && existing.sourceId !== source.id) { elsewhere.add(i.url); continue; }
     if (existing) { await db.newsItem.update({ where: { url: i.url }, data: fresh }); continue; }
     try {
-      await db.newsItem.create({ data: { ...fresh, url: i.url, sourceId: source.id, lane, access: "FEED" } });
+      await db.newsItem.create({ data: { ...fresh, url: i.url, sourceId: source.id, lane, access } });
     } catch (err) {
       // A source refreshing at the same moment may have created the row first.
       const row = await db.newsItem.findUnique({ where: { url: i.url } });
@@ -77,7 +92,7 @@ async function storeSource(db: Db, lane: NewsLane, source: FeedSource, items: Pa
   await db.sourceStatus.upsert({ where: { sourceId: source.id }, create: { sourceId: source.id, ...row }, update: row });
 }
 
-async function recordFailure(db: Db, source: FeedSource, err: unknown, now: Date): Promise<void> {
+async function recordFailure(db: Db, source: { id: string }, err: unknown, now: Date): Promise<void> {
   const lastError = err instanceof Error ? err.message : String(err);
   await db.sourceStatus.upsert({
     where: { sourceId: source.id },
@@ -109,7 +124,7 @@ export async function getNewsPage(db: Db, lane: NewsLane, now: Date): Promise<Ne
       url: r.url,
       publishedAt: r.publishedAt.toISOString(),
     })),
-    staleSources: feedSources(lane).flatMap((s) => {
+    staleSources: sources.flatMap((s) => {
       const lastPublishedAt = last.get(s.id) ?? null;
       const stale = !lastPublishedAt || now.getTime() - lastPublishedAt.getTime() > NEWS.staleDays * DAY_MS;
       return stale ? [{ sourceId: s.id, name: s.name, lastPublishedAt: lastPublishedAt?.toISOString() ?? null }] : [];
@@ -120,23 +135,34 @@ export async function getNewsPage(db: Db, lane: NewsLane, now: Date): Promise<Ne
 
 // Fetches each source in the lane once, stores new items and updates SourceStatus. Writes a RefreshRun.
 // One source failing never blocks the others; each failure is named in the section status.
-export async function refreshNews(db: Db, lane: NewsLane, now: Date): Promise<NewsPageView> {
+// `news` is the Gmail read for the lane's inbox sources; tests pass a stub.
+export async function refreshNews(db: Db, lane: NewsLane, now: Date, news?: GmailNewsClient): Promise<NewsPageView> {
   const run = await db.refreshRun.create({ data: { scope: scopeOf(lane), date: dayKey(now), startedAt: now } });
   const failures: SourceFailure[] = [];
   try {
-    await Promise.all(
-      feedSources(lane).map(async (source) => {
+    const fail = async (source: { id: string; name: string }, message: string, err: unknown) => {
+      failures.push({ source: source.name, message });
+      await recordFailure(db, source, err, now).catch(() => undefined);
+    };
+    await Promise.all([
+      ...inboxSources(lane).map(async (source) => {
+        try {
+          await storeSource(db, lane, source, await readInbox(source, news ?? getGmailNewsClient(), now), now, "INBOX");
+        } catch (err) {
+          await fail(source, googleMessage(err, `${source.name} didn't load. Refresh to try again.`), err);
+        }
+      }),
+      ...feedSources(lane).map(async (source) => {
         try {
           await storeSource(db, lane, source, await readFeed(source, now), now);
         } catch (err) {
-          failures.push({ source: source.name, message: err instanceof UnreadableDates ? `${source.name} has items with dates that can't be read.` : `${source.name} didn't load. Refresh to try again.` });
-          await recordFailure(db, source, err, now).catch(() => undefined);
+          await fail(source, err instanceof UnreadableDates ? `${source.name} has items with dates that can't be read.` : `${source.name} didn't load. Refresh to try again.`, err);
         }
       }),
-    );
-    const order = new Map(feedSources(lane).map((s, i) => [s.name, i]));
+    ]);
+    const order = new Map(laneSources(lane).map((s, i) => [s.name, i]));
     failures.sort((a, b) => order.get(a.source)! - order.get(b.source)!);
-    await db.newsItem.deleteMany({ where: { lane, access: "FEED", publishedAt: { lt: new Date(now.getTime() - NEWS.keepDays * DAY_MS) } } });
+    await db.newsItem.deleteMany({ where: { lane, publishedAt: { lt: new Date(now.getTime() - NEWS.keepDays * DAY_MS) } } });
   } finally {
     await db.refreshRun.update({ where: { id: run.id }, data: { finishedAt: now, failures } });
   }
