@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tempDb } from "../../test/db.ts";
 import { PulseView } from "../contracts/views.ts";
-import { buildPulse, refreshPulseWith, type PulseSources } from "./pulse.ts";
+import { buildPulse, getPulseSection, refreshPulseWith, type PulseSources } from "./pulse.ts";
 
 const NOW = new Date(2026, 11, 16, 10, 0); // Wednesday; the week began Monday Dec 14
 const sessions = { over150k: 1, over200k: 0, largest: { project: "portal", tokens: 160_000 }, byProjectDay: [] };
@@ -85,6 +85,57 @@ test("a throwing build records a failure in the run, then rethrows", async () =>
     const run = await t.db.refreshRun.findFirstOrThrow({ where: { scope: "PULSE" } });
     assert.ok(run.finishedAt);
     assert.deepEqual(run.failures, [{ source: "the database", message: "Spend didn't load from the database." }]);
+  } finally {
+    await t.cleanup();
+  }
+});
+
+// Counts calls per live source, with a switch to make one fail.
+function counted() {
+  const calls = { anthropicToday: 0, sessions: 0, commits: 0 };
+  let down = false;
+  const sources: PulseSources = {
+    anthropicToday: async (now) => { calls.anthropicToday++; if (down) throw new Error("down"); return good.anthropicToday(now); },
+    sessions: async (now) => { calls.sessions++; return good.sessions(now); },
+    commits: async (day) => { calls.commits++; return good.commits(day); },
+  };
+  return { calls, sources, fail: (v: boolean) => { down = v; } };
+}
+const later = (ms: number) => new Date(NOW.getTime() + ms);
+
+test("page loads within five minutes reuse the live readings, and a later load reads again", async () => {
+  const t = await tempDb();
+  try {
+    const c = counted();
+    await getPulseSection(t.db, NOW, c.sources);
+    await getPulseSection(t.db, later(4 * 60_000), c.sources);
+    assert.deepEqual(c.calls, { anthropicToday: 1, sessions: 1, commits: 1 });
+    await getPulseSection(t.db, later(5 * 60_000), c.sources);
+    assert.deepEqual(c.calls, { anthropicToday: 2, sessions: 2, commits: 2 });
+  } finally {
+    await t.cleanup();
+  }
+});
+
+test("a refresh always reads live and its readings serve the next page load; a failed reading is never kept", async () => {
+  const t = await tempDb();
+  try {
+    const c = counted();
+    await getPulseSection(t.db, NOW, c.sources);
+    await refreshPulseWith(t.db, later(60_000), c.sources);
+    assert.equal(c.calls.commits, 2);
+    await getPulseSection(t.db, later(2 * 60_000), c.sources);
+    assert.equal(c.calls.commits, 2);
+
+    const f = counted();
+    f.fail(true);
+    const first = await getPulseSection(t.db, NOW, f.sources);
+    assert.equal(first.data?.anthropicToday, null);
+    f.fail(false);
+    const second = await getPulseSection(t.db, later(60_000), f.sources);
+    assert.equal(f.calls.anthropicToday, 2);
+    assert.equal(second.data?.anthropicToday?.costUsd, 1.25);
+    assert.equal(f.calls.commits, 1);
   } finally {
     await t.cleanup();
   }

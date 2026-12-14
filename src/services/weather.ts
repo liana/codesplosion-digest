@@ -1,10 +1,25 @@
 // Open-Meteo: current temperature and today's range, in the configured unit.
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { z } from "zod";
 import { WEATHER } from "../config/context-sources.ts";
 import { politeFetch } from "../lib/fetch.ts";
 import type { Weather } from "../lib/view-types.ts";
 
 export type Coords = { lat: number; lon: number };
+
+const City = z.object({ name: z.string().trim().min(1), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
+export type City = z.infer<typeof City>;
+
+// The user's own fallback city from private/, or the config default when the file is missing.
+export function loadFallbackCity(file: string = path.join(process.cwd(), WEATHER.fallbackCityFile)): City {
+  if (!existsSync(/* turbopackIgnore: true */ file)) return WEATHER.fallbackCity;
+  try {
+    return City.parse(JSON.parse(readFileSync(/* turbopackIgnore: true */ file, "utf8")));
+  } catch {
+    throw new Error(`${WEATHER.fallbackCityFile} isn't valid. It should look like {"name": "Town, ST", "lat": 42.4, "lon": -71.2}.`);
+  }
+}
 
 // WMO weather codes in plain words.
 export function weatherWords(code: number): string {
@@ -29,10 +44,10 @@ const Response = z.object({
   daily: z.object({ temperature_2m_max: z.array(z.number()).min(1), temperature_2m_min: z.array(z.number()).min(1) }),
 });
 
-export function parseOpenMeteo(json: unknown, usedFallbackCity: boolean): Weather {
+export function parseOpenMeteo(json: unknown, usedFallbackCity: boolean, cityName: string = WEATHER.fallbackCity.name): Weather {
   const r = Response.parse(json);
   return {
-    place: usedFallbackCity ? `${WEATHER.fallbackCity.name}, MA` : "Your location",
+    place: usedFallbackCity ? cityName : "Your location",
     usedFallbackCity,
     unit: WEATHER.unit,
     now: Math.round(r.current.temperature_2m),
@@ -43,8 +58,9 @@ export function parseOpenMeteo(json: unknown, usedFallbackCity: boolean): Weathe
 }
 
 // With no coordinates the fallback city is used.
-export async function fetchWeather(coords?: Coords): Promise<Weather> {
-  const c = coords ?? { lat: WEATHER.fallbackCity.lat, lon: WEATHER.fallbackCity.lon };
+export async function fetchWeather(coords?: Coords, city: () => City = loadFallbackCity): Promise<Weather> {
+  const fallback = coords ? null : city();
+  const c = coords ?? { lat: fallback!.lat, lon: fallback!.lon };
   const q = new URLSearchParams({
     latitude: String(c.lat),
     longitude: String(c.lon),
@@ -56,5 +72,5 @@ export async function fetchWeather(coords?: Coords): Promise<Weather> {
   });
   const res = await politeFetch(`${WEATHER.url}?${q}`);
   if (!res.ok) throw new Error(`Open-Meteo answered ${res.status}.`);
-  return parseOpenMeteo(await res.json(), coords === undefined);
+  return parseOpenMeteo(await res.json(), fallback !== null, fallback?.name);
 }

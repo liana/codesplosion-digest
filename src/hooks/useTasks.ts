@@ -1,6 +1,6 @@
 "use client";
-// Today's tasks: the checkbox completes a task in Google Tasks, shown done at once and rolled back with a plain message if the write fails.
-import { useCallback, useState } from "react";
+// Today's tasks: the checkbox checks a task off or unchecks it in Google Tasks, shown at once and rolled back with a plain message if the write fails.
+import { useCallback, useRef, useState } from "react";
 import type { Section } from "../lib/view-types.ts";
 import { postJson } from "./postJson.ts";
 
@@ -9,19 +9,27 @@ type TasksSection = Section<"tasks">;
 export function useTasks(initial: TasksSection) {
   const [section, setSection] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  // Tasks with a write in flight. Their checkboxes stay disabled until it settles, so two writes for one task never race.
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  const inFlight = useRef(new Set<string>());
 
   const setDone = (id: string, completed: boolean) =>
     setSection((s) => ({ ...s, data: s.data.map((t) => (t.id === id ? { ...t, completed } : t)) }));
 
-  // True once Google has the task complete.
-  const complete = useCallback(async (id: string, title: string): Promise<boolean> => {
+  // True once Google has the task in the new state.
+  const toggle = useCallback(async (id: string, title: string, done: boolean): Promise<boolean> => {
+    if (inFlight.current.has(id)) return false;
+    inFlight.current.add(id);
+    setPending(new Set(inFlight.current));
     setError(null);
-    setDone(id, true);
-    const res = await postJson("/api/tasks/complete", { taskId: id });
+    setDone(id, done);
+    const res = await postJson("/api/tasks/complete", { taskId: id, done });
     if (!res.ok) {
-      setDone(id, false);
-      setError(`"${title}" wasn't marked done. ${res.message}`);
+      setDone(id, !done);
+      setError(`"${title}" wasn't marked ${done ? "done" : "not done"}. ${res.message}`);
     }
+    inFlight.current.delete(id);
+    setPending(new Set(inFlight.current));
     return res.ok;
   }, []);
 
@@ -30,5 +38,5 @@ export function useTasks(initial: TasksSection) {
     if (res.ok) setSection(res.data);
   }, []);
 
-  return { section, error, complete, refresh };
+  return { section, error, pending, toggle, refresh };
 }

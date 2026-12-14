@@ -3,7 +3,7 @@
 Single-user, local-first daily workspace for a solo AI product engineering consultancy. Today: a context banner (weather, quote, horoscope, mood) over a day itinerary: meeting dossiers and shutdown in time order, beside an all-day column (top priority, Google Tasks, pulse for Anthropic, Claude Code context and GitHub). Three newsletter pages: AI, Healthcare and Home & Design.
 
 ## Status
-Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec 13): 1 (shell, banner, mood), 2 (Google Tasks and Shutdown), 3a and 3b (AI gateway, live dossiers and briefs, tomorrow's priority), 4a and 4b (newsletters from feeds and the Gmail labels) and 5 (Pulse). Next: the remaining build-plan checks, a cleanup pass, and moving the workspace to the personal machine. The current state and open loops are in `private/session_handoff.md`.
+Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec 13): 1 (shell, banner, mood), 2 (Google Tasks and Shutdown), 3a and 3b (AI gateway, live dossiers and briefs, tomorrow's priority), 4a and 4b (newsletters from feeds and the Gmail labels) and 5 (Pulse). Dec 13 cleanup done: the clean-clone check, a shared edit pattern for the priority and shipped note, unchecking tasks, the Pulse cache, single-flight news refresh, per-source minimum on news pages, and the full move archive. Next: the live test on a workday, the browser check of focus and reduced motion, and moving the workspace to the personal machine. The current state and open loops are in `private/session_handoff.md`.
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
@@ -20,7 +20,7 @@ Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec
 - `npm run dev` (127.0.0.1:3000) · `npm run build` · `npm test` · `npm run lint` · `npm run typecheck` · `npm run check:secrets`
 - `npm run smoke`: Playwright against a throwaway database and fixture sources, no outside network. Needs `npx playwright install chromium` once.
 - `npm run import:mood`: one-time import of `private/mood-export.json`; safe to re-run.
-- `npm run pack:private`: bundles `private/` into one archive outside the repo for moving between machines.
+- `npm run pack:private`: bundles `private/` and the two `~/.claude` scripts into one archive outside the repo for moving between machines.
 - `npm run setup:secrets`: hidden-input prompt that saves keys to `private/secrets.env`. Run it in a separate terminal; it refuses piped input.
 - `npm run check:google`: read-only Google access check. Signs in both accounts on 127.0.0.1:3000 and saves their refresh tokens; `--sign-in` redoes both.
 - `npm run hooks`: run once per clone. Installs the pre-commit secret check and passes every hook through to any machine-wide hooks.
@@ -30,7 +30,7 @@ Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec
 - No repo file names the user's employer or where the app was developed. Fixtures use invented clients, people and emails.
 - Nothing is ever fetched from LinkedIn.
 - Google is two accounts on one OAuth client: the work account for Calendar and Tasks, the personal account for Gmail. The app reads only the Gmail labels listed in `docs/build-plan.md`.
-- Gmail and Calendar are read-only. Google Tasks has two writes: completing a task, and moving a due date at roll-forward. The app never sends or drafts mail.
+- Gmail and Calendar are read-only. Google Tasks has three writes: completing a task, unchecking a completed task, and moving a due date at roll-forward. The app never sends or drafts mail.
 - Notion is read-only, through the "Codesplosion" connection scoped to the Codesplosion page. Companies live under Prospects and Contracts; see `docs/build-plan.md`.
 - Client data (company-domain overrides, notes, email) never goes in the repo. Overrides live in `private/company-domains.json`.
 - Claude Code session logs are read for token counts only, never message content.

@@ -26,12 +26,14 @@ export function useShutdown(initial: Section<"shutdown">) {
     await refresh();
   }, [section.data.tomorrow.forDate, refresh]);
 
-  const saveNote = useCallback(async (note: string) => {
+  // True once saved, so the edit box can close.
+  const saveNote = useCallback(async (note: string): Promise<boolean> => {
     setError(null);
     const clean = note.trim() || null;
     const res = await postJson("/api/shipped-note", { date, note: clean });
     if (res.ok) patch({ shippedNote: clean });
     else setError(`The note didn't save. ${res.message}`);
+    return res.ok;
   }, [date]);
 
   // Success or not, the task list and this card are read again. True once every task has moved.
@@ -42,13 +44,15 @@ export function useShutdown(initial: Section<"shutdown">) {
     return out.ok;
   }, [date, refresh]);
 
-  const savePriority = useCallback(async (text: string) => {
+  // True once saved, so the edit box can close.
+  const savePriority = useCallback(async (text: string): Promise<boolean> => {
     setError(null);
     const clean = text.trim();
     const forDate = section.data.tomorrow.forDate;
     const res = await postJson("/api/priority", { forDate, text: clean });
     if (res.ok) setSection((s) => ({ ...s, data: { ...s.data, tomorrow: { ...s.data.tomorrow, text: clean, acceptedAt: s.data.tomorrow.acceptedAt ?? new Date().toISOString() } } }));
     else setError(`The priority didn't save. ${res.message}`);
+    return res.ok;
   }, [section.data.tomorrow.forDate]);
 
   const shutDown = useCallback(async () => {

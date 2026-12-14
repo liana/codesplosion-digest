@@ -77,7 +77,7 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 |---|---|---|
 | Google Calendar | OAuth, `calendar.readonly` | Dossiers, itinerary timing |
 | Gmail | OAuth, `gmail.readonly`, personal account, four labels only | Inbox newsletters, dossier threads (0.Codesplosion and its sub-labels) |
-| Google Tasks | OAuth, `tasks` (two writes: completing a task and moving due dates) | Tasks, roll-forward, shipped log |
+| Google Tasks | OAuth, `tasks` (three writes: completing a task, unchecking a completed task, and moving due dates; unchecking added Dec 13 at Liana's request) | Tasks, roll-forward, shipped log |
 | Notion | "Codesplosion" connection, read-only, shared only with the Codesplosion page | Companies, stage, subject pages for the brief |
 | Public feeds and pages | Small fetch helper: one request per source per refresh, timeout, caching headers, clear user agent, LinkedIn blocked | Newsletter pages, company descriptions, news |
 | Astrostyle | Feed, Virgo daily text, opening sentences verbatim, credited, Read more link, no fallback | Horoscope |

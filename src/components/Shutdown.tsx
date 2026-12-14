@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { ShutdownControls } from "../hooks/useShutdown.ts";
 import { tasksFailure } from "../lib/shutdown-view.ts";
 import { clockText, hhmmText, longDay, weekdayName } from "../lib/dates.ts";
 import { TODAY } from "../config/today.ts";
+import { EditableText } from "./EditableText.tsx";
 
 type Props = { shutdown: ShutdownControls; open: boolean; onShutNow: () => void; onRollForward: () => void };
 
@@ -14,10 +15,6 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
   const shipped = data.shippedTasks.length;
   const commits = data.shippedCommits.length;
   const t = data.tomorrow;
-  const [note, setNote] = useState(data.shippedNote ?? "");
-  // What the user typed, or null until they type. Until then the field shows the saved priority, or the draft when it arrives.
-  const [typed, setTyped] = useState<string | null>(null);
-  const priority = typed ?? t.text ?? t.draft?.text ?? "";
   const needsDraft = open && t.text === null && t.draft === null;
   const { requestDraft } = shutdown;
   useEffect(() => {
@@ -50,15 +47,7 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
                   <li key={c.sha}><span className="k">Commit</span><span>{c.message} <code>{c.repo} · {c.sha}</code></span></li>
                 ))}
               </ul>
-              <input
-                className="note-in"
-                placeholder="Add a line about what shipped"
-                maxLength={280}
-                aria-label="Add a line about what shipped"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                onBlur={() => note.trim() !== (data.shippedNote ?? "") && void saveNote(note)}
-              />
+              <EditableText label="What shipped" text={data.shippedNote} empty="No line about what shipped yet." startLabel="Add a line" saveLabel="Save note" textClass="note" maxLength={280} allowEmpty onSave={saveNote} />
             </div>
             <div>
               {!tasksDown && (
@@ -75,14 +64,10 @@ export function Shutdown({ shutdown, open, onShutNow, onRollForward }: Props) {
                 </div>
               )}
               <div className="tomorrow">
-                <h3 className="label">Tomorrow&apos;s priority · {t.text ? `saved for ${next}` : `for ${next}`}</h3>
-                <textarea className="note-in" maxLength={200} rows={2} value={priority} onChange={(e) => setTyped(e.target.value)} aria-label="Tomorrow's priority" placeholder="What is the one thing for tomorrow?" />
-                {!t.text && t.draft && priority === t.draft.text && (
-                  <p className="cites">Drafted from: {t.draft.citations.map((c) => `${c.kind} “${c.label}”`).join(" · ")}</p>
-                )}
-                <div className="row">
-                  <button type="button" className="btn solid" onClick={() => void savePriority(priority)} disabled={!priority.trim() || priority.trim() === t.text}>Save priority</button>
-                </div>
+                <h3 className="label">Tomorrow&apos;s priority · {t.text ? `saved for ${next}` : t.draft ? `draft for ${next}, not saved` : `for ${next}`}</h3>
+                <EditableText label="Tomorrow's priority" text={t.text} shown={t.draft?.text} empty="No priority chosen yet." startLabel="Type one" saveLabel="Save priority" textClass="prio" maxLength={200} onSave={savePriority}>
+                  {!t.text && t.draft && <p className="cites">Drafted from: {t.draft.citations.map((c) => `${c.kind} “${c.label}”`).join(" · ")}</p>}
+                </EditableText>
               </div>
             </div>
           </div>

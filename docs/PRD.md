@@ -16,7 +16,7 @@ The end of the day has the same gap. Unfinished tasks stay on today's date until
 
 ### How the Product Solves It
 
-The Digest collects these facts with code and lays them out in the order the day runs: personal context, the top priority, meeting dossiers, the day's tasks, an account pulse, and shutdown. A dossier is the one-screen preparation for a single meeting. It shows the attendees, recent email threads with them, the company's stage, website and news, and a link to the company's notes. AI writes a short brief for each dossier and drafts tomorrow's priority, and code checks every statement against its source before it is shown. Everything else is plain code. The app never sends mail or edits notes, and its only writes mark tasks complete and move unfinished tasks to the next business day.
+The Digest collects these facts with code and lays them out in the order the day runs: personal context, the top priority, meeting dossiers, the day's tasks, an account pulse, and shutdown. A dossier is the one-screen preparation for a single meeting. It shows the attendees, recent email threads with them, the company's stage, website and news, and a link to the company's notes. AI writes a short brief for each dossier and drafts tomorrow's priority, and code checks every statement against its source before it is shown. Everything else is plain code. The app never sends mail or edits notes, and its only writes check tasks off or uncheck them and move unfinished tasks to the next business day.
 
 ## Module B: Business Opportunity and KPIs
 
@@ -124,6 +124,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 | Requirement | Rationale | Stage |
 |---|---|---|
 | The user shall see today's tasks, including overdue and undated ones, and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
+| The user shall uncheck a task checked off by mistake, which marks it not done in the task list | A mis-click is undone where it happened | 2 |
 | The user shall see today's tasks in the all-day column beside the meetings | Tasks last all day, so they stay in view | 2 |
 
 ### Pulse

@@ -46,17 +46,21 @@ Secrets live only in `private/secrets.env`, which is gitignored and written by `
 Use Node 26 (`.nvmrc`). On a fresh clone:
 
 1. `npm install` installs the pinned packages and generates the Prisma client.
-2. Copy `private/` from the other machine. `npm run pack:private` on that machine bundles it into `~/codesplosion-private-YYYY-MM-DD.tar.gz`, outside the repo, and prints the path. Unpack the archive in the repo root.
+2. Restore what git doesn't carry. On the other machine, `npm run pack:private` writes `~/codesplosion-private-YYYY-MM-DD.tar.gz`, outside the repo, and prints the path. The archive holds `private/` and the two Claude Code scripts under `claude-home/`. It leaves out the database, so the new machine starts with empty history apart from the mood import. Move it by AirDrop or USB, never email or a cloud drive, because it holds the secrets. Unpack it in the repo root with `tar -xzf <archive>`, which restores `private/` in place.
 3. `npm run hooks` installs the pre-commit secret check, once per clone.
 4. `npx prisma migrate deploy` creates the local database at `prisma/digest.db`.
 5. `npm run import:mood` loads `private/mood-export.json` into the mood history. Running it twice changes nothing.
-6. `npm run dev` serves the app on `http://127.0.0.1:3000`. The dev and start servers bind to 127.0.0.1 only.
+6. `npx playwright install chromium`, once per machine, for the smoke tests.
+7. `npm run verify`, then `npm run build`, then `npm run smoke`. Smoke starts the built app on a free local port with a throwaway database and invented context sources, then clicks through Today in Chromium, so it needs the build first.
+8. `npm run dev` serves the app on `http://127.0.0.1:3000`. The dev and start servers bind to 127.0.0.1 only.
 
-Before a commit, run `npm run verify`, which runs the secret check, lint, typecheck and the tests. After `npm run build`, `npm run smoke` starts the built app on a free local port with a throwaway database and invented context sources, then clicks through Today in Chromium. The first run needs `npx playwright install chromium`.
+Before a commit, run `npm run verify`, which runs the secret check, lint, typecheck and the tests.
+
+After a schema change, restart the dev server. `src/lib/db.ts` keeps one Prisma client for the life of the process, so a running server doesn't see new columns until it restarts.
 
 ## Claude Code configuration
 
-Two machine-wide pieces live in `~/.claude`, outside this repo, and are copied by hand to each machine. Both read the session transcript, never message content beyond token counts.
+Two machine-wide pieces live in `~/.claude`, outside this repo. `npm run pack:private` carries both under `claude-home/`; copy them into `~/.claude` on the new machine. Both read the session transcript, never message content beyond token counts.
 
 - **Context guard hook** (`~/.claude/hooks/context-guard.sh`) warns before a prompt when the session is near 100K, 150K and 200K tokens. Add it to `~/.claude/settings.json` under `hooks.UserPromptSubmit`: `{ "hooks": [{ "type": "command", "command": "bash $HOME/.claude/hooks/context-guard.sh" }] }`.
 - **Status line** (`~/.claude/statusline-context.sh`) shows the current context size after the standard status line. Add it as `"statusLine": { "type": "command", "command": "$HOME/.claude/statusline-context.sh", "refreshInterval": 300 }`.

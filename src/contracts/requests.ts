@@ -5,12 +5,12 @@ import { DateKey, MoodSlot, MoodValue, RefreshScope } from "./shared.ts";
 // Check in, back-fill or edit any day. A null value clears that check-in.
 export const MoodUpsert = z.object({ date: DateKey, slot: MoodSlot, value: MoodValue.nullable() });
 
-// Google Tasks write 1 of 2: mark one task complete.
+// Google Tasks writes 1 and 2 of 3: check one task off, or uncheck it (done: false).
 // Google Tasks IDs are URL-safe base64. Anything else ("..", ".", slashes) is refused before it reaches a URL.
 export const TaskId = z.string().regex(/^[A-Za-z0-9_-]{1,256}$/);
-export const TaskComplete = z.object({ taskId: TaskId });
+export const TaskComplete = z.object({ taskId: TaskId, done: z.boolean().default(true) });
 
-// Google Tasks write 2 of 2: move every unfinished task due on or before `date` to the next business day,
+// Google Tasks write 3 of 3: move every unfinished task due on or before `date` to the next business day,
 // so a day without a shutdown never strands its tasks (decided Dec 13).
 export const RollForward = z.object({ date: DateKey });
 

@@ -8,7 +8,7 @@ import { rollForward } from "../../../../services/tasks.ts";
 
 export const dynamic = "force-dynamic";
 
-// Google Tasks write 2 of 2.
+// Google Tasks write 3 of 3.
 export async function POST(req: Request) {
   const body = await parseBody(req, RollForward);
   if ("error" in body) return body.error;

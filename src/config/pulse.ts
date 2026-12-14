@@ -4,6 +4,8 @@ export const PULSE = {
   contextThresholds: { warn: 150_000, high: 200_000 },
   // Local Claude Code session logs, read for token counts only, never message content.
   sessionLogs: { dir: "~/.claude/projects", pattern: "*/*.jsonl" },
+  // Page loads reuse the Anthropic, session-log and GitHub readings for this long; Refresh always reads live.
+  cacheMs: 5 * 60_000,
 } as const;
 
 // Anthropic Admin API, read-only: usage and cost only.

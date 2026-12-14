@@ -1,7 +1,7 @@
 // A TasksClient stub that records every call and keeps task state, so a second roll-forward sees the first one's moves.
 import type { RawTask, TasksClient } from "../../src/contracts/tasks-client.ts";
 
-export type Call = { op: "list"; dueOnOrBefore: string; completedOn: string } | { op: "complete"; taskId: string } | { op: "setDue"; taskId: string; due: string };
+export type Call = { op: "list"; dueOnOrBefore: string; completedOn: string } | { op: "complete"; taskId: string } | { op: "reopen"; taskId: string } | { op: "setDue"; taskId: string; due: string };
 
 export class StubClient implements TasksClient {
   calls: Call[] = [];
@@ -19,6 +19,9 @@ export class StubClient implements TasksClient {
   }
   async complete(taskId: string): Promise<void> {
     this.calls.push({ op: "complete", taskId });
+  }
+  async reopen(taskId: string): Promise<void> {
+    this.calls.push({ op: "reopen", taskId });
   }
   async setDue(taskId: string, due: string): Promise<void> {
     this.calls.push({ op: "setDue", taskId, due });

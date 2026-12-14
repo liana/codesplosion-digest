@@ -50,9 +50,9 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
     await Promise.all([refresh(), tasks.refresh(), shutdown.refresh(), dossiers.refresh()]);
   };
 
-  // A completed task also changes what shipped and the unfinished count; roll-forward refreshes both sections itself, even when it fails partway.
-  const completeTask = async (id: string, title: string) => {
-    if (await tasks.complete(id, title)) await shutdown.refresh();
+  // Checking or unchecking a task also changes what shipped and the unfinished count; roll-forward refreshes both sections itself, even when it fails partway.
+  const toggleTask = async (id: string, title: string, done: boolean) => {
+    if (await tasks.toggle(id, title, done)) await shutdown.refresh();
   };
   const rollForward = async () => {
     await shutdown.rollForward(tasks.refresh);
@@ -80,7 +80,7 @@ export function TodayPage({ view, serverNow }: { view: TodayView; serverNow: str
             onShutNow={() => setForcedShutdown(true)}
             onRollForward={rollForward}
           />
-          <SideColumn date={view.date} priority={priority} tasks={tasks} onCompleteTask={completeTask} pulse={view.pulse} />
+          <SideColumn date={view.date} priority={priority} tasks={tasks} onToggleTask={toggleTask} pulse={view.pulse} />
         </div>
       </main>
     </>

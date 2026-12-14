@@ -1,5 +1,5 @@
 // Today's Google Tasks and the two Tasks writes. The section reads live through a TasksClient (src/contracts/tasks-client.ts);
-// tests pass a stub client. The app's only Google Tasks calls are the read below, complete and setDue.
+// tests pass a stub client. The app's only Google Tasks calls are the read below, complete, reopen and setDue.
 import type { Db } from "../lib/db.ts";
 import type { RawTask, TasksClient } from "../contracts/tasks-client.ts";
 import type { SourceFailure, Section } from "../lib/view-types.ts";
@@ -62,17 +62,17 @@ export async function refreshTasks(db: Db, now: Date): Promise<Section<"tasks">>
   return getTasksSection(db, now);
 }
 
-// Write 1 of 2.
-export async function completeTask(client: TasksClient, taskId: string): Promise<void> {
+// Write 1 of 3 when `done`, write 2 of 3 when not: checking or unchecking one task.
+export async function setTaskDone(client: TasksClient, taskId: string, done: boolean): Promise<void> {
   forget(client);
   try {
-    await client.complete(taskId);
+    await (done ? client.complete(taskId) : client.reopen(taskId));
   } finally {
     forget(client);
   }
 }
 
-// Write 2 of 2: every unfinished dated task due on or before `date` moves to the next business day; records Day.rolledForwardAt.
+// Write 3 of 3: every unfinished dated task due on or before `date` moves to the next business day; records Day.rolledForwardAt.
 // Moves one task at a time. If a move fails, the error goes up and rolledForwardAt stays unset; a retry finds only the tasks
 // that didn't move, because the moved ones are no longer due on or before `date`. A second run after success moves nothing.
 // An undated task is never touched.

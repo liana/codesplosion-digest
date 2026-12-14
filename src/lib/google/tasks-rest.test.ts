@@ -147,11 +147,14 @@ test("skipCompleted leaves out the completed-today query", async () => {
   assert.equal(calls[0].url.searchParams.get("showCompleted"), "false");
 });
 
-test("the write allowlist takes only status completed or a midnight-UTC due, alone in the body", () => {
+test("the write allowlist takes only status completed, a reopen that clears completed, or a midnight-UTC due, alone in the body", () => {
   const path = "/tasks/v1/lists/@default/tasks/t1";
   assert.equal(allowedCall("PATCH", path, { status: "completed" }), true);
   assert.equal(allowedCall("PATCH", path, { due: "2026-12-15T00:00:00.000Z" }), true);
+  assert.equal(allowedCall("PATCH", path, { status: "needsAction", completed: null }), true);
   assert.equal(allowedCall("PATCH", path, { status: "needsAction" }), false);
+  assert.equal(allowedCall("PATCH", path, { status: "needsAction", completed: "2026-12-14T09:00:00.000Z" }), false);
+  assert.equal(allowedCall("PATCH", path, { status: "needsAction", title: "Renamed" }), false);
   assert.equal(allowedCall("PATCH", path, { status: "completed", due: "2026-12-15T00:00:00.000Z" }), false);
   assert.equal(allowedCall("PATCH", path, { title: "Renamed" }), false);
   assert.equal(allowedCall("PATCH", path, { due: "2026-12-15" }), false);

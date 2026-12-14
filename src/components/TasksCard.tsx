@@ -1,4 +1,4 @@
-// Today's Google Tasks with completion checkboxes. A checked task stays checked; completing is the only write the card makes.
+// Today's Google Tasks with checkboxes. Checking marks a task done in Google Tasks; unchecking marks it not done.
 import type { Section } from "../lib/view-types.ts";
 import { fromDayKey, shortDate } from "../lib/dates.ts";
 import { Status } from "./Status.tsx";
@@ -7,10 +7,11 @@ type Props = {
   tasks: Section<"tasks">;
   today: string; // "YYYY-MM-DD"; a task due before it is overdue
   error: string | null;
-  onComplete: (id: string, title: string) => void;
+  pending: ReadonlySet<string>; // tasks with a write in flight
+  onToggle: (id: string, title: string, done: boolean) => void;
 };
 
-export function TasksCard({ tasks, today, error, onComplete }: Props) {
+export function TasksCard({ tasks, today, error, pending, onToggle }: Props) {
   const done = tasks.data.filter((t) => t.completed).length;
   return (
     <div className="card">
@@ -20,7 +21,7 @@ export function TasksCard({ tasks, today, error, onComplete }: Props) {
         {tasks.data.map((t) => (
           <li key={t.id} className={t.completed ? "done" : undefined} data-task={t.id}>
             <label>
-              <input type="checkbox" checked={t.completed} disabled={t.completed} onChange={() => onComplete(t.id, t.title)} />
+              <input type="checkbox" checked={t.completed} disabled={pending.has(t.id)} onChange={() => onToggle(t.id, t.title, !t.completed)} />
               <span>{t.title}</span>
               {!t.completed && t.due !== null && t.due < today && <small className="overdue">overdue, due {shortDate(fromDayKey(t.due))}</small>}
             </label>

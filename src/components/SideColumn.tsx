@@ -13,15 +13,15 @@ type Props = {
   date: string;
   priority: ReturnType<typeof usePriority>;
   tasks: ReturnType<typeof useTasks>;
-  onCompleteTask: (id: string, title: string) => void;
+  onToggleTask: (id: string, title: string, done: boolean) => void;
   pulse: Section<PulseView | null>;
 };
 
-export function SideColumn({ date, priority, tasks, onCompleteTask, pulse }: Props) {
+export function SideColumn({ date, priority, tasks, onToggleTask, pulse }: Props) {
   return (
     <aside className="side" aria-label="All day">
       <PriorityCard priority={priority.section} error={priority.error} onSave={priority.save} />
-      <TasksCard tasks={tasks.section} today={date} error={tasks.error} onComplete={onCompleteTask} />
+      <TasksCard tasks={tasks.section} today={date} error={tasks.error} pending={tasks.pending} onToggle={onToggleTask} />
       <PulseCard pulse={pulse} />
       <span className="fixture sample">Sample data, invented</span>
     </aside>

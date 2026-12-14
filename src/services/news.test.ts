@@ -382,3 +382,30 @@ test("an inbox source with nothing in staleDays is flagged, and old inbox items 
     assert.ok(month.staleSources.some((s) => s.sourceId === "ai-inbox"));
   } finally { await cleanup(); }
 });
+
+test("a quiet source keeps its newest minPerSource items on the page when a busy source fills itemsPerPage", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const busy = Array.from({ length: NEWS.itemsPerPage + 5 }, (_, i) => ({
+      sourceId: "claude-blog", lane: "AI" as const, access: "FEED" as const, title: `Busy ${i}`, summary: "", url: `https://claude.example/${i}`, publishedAt: new Date(NOW.getTime() - i * 36e5),
+    }));
+    const quiet = Array.from({ length: NEWS.minPerSource + 2 }, (_, i) => ({
+      sourceId: "simon-willison", lane: "AI" as const, access: "FEED" as const, title: `Quiet ${i}`, summary: "", url: `https://simon.example/${i}`, publishedAt: new Date(NOW.getTime() - (30 + i) * DAY),
+    }));
+    await db.newsItem.createMany({ data: [...busy, ...quiet] });
+    const page = await getNewsPage(db, "AI", NOW);
+    assert.deepEqual(page.items.filter((i) => i.sourceId === "simon-willison").map((i) => i.title), ["Quiet 0", "Quiet 1", "Quiet 2"]);
+    assert.equal(page.items.length, NEWS.itemsPerPage + NEWS.minPerSource);
+    assert.ok(page.items.every((i, n) => n === 0 || page.items[n - 1].publishedAt >= i.publishedAt));
+  } finally { await cleanup(); }
+});
+
+test("refreshes of one lane that overlap share one run", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    stub(aiFeeds);
+    const [a, b] = await Promise.all([refreshNews(db, "AI", NOW), refreshNews(db, "AI", NOW)]);
+    assert.equal(a, b);
+    assert.equal(await db.refreshRun.count({ where: { scope: "NEWS_AI" } }), 1);
+  } finally { await cleanup(); }
+});

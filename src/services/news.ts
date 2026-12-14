@@ -87,11 +87,16 @@ async function recordFailure(db: Db, source: { id: string }, err: unknown, now: 
 export async function getNewsPage(db: Db, lane: NewsLane, now: Date): Promise<NewsPageView> {
   const sources = laneSources(lane);
   const names = new Map(sources.map((s) => [s.id, s]));
-  const [rows, statuses, run] = await Promise.all([
-    db.newsItem.findMany({ where: { lane, sourceId: { in: sources.map((s) => s.id) } }, orderBy: [{ publishedAt: "desc" }, { id: "asc" }], take: NEWS.itemsPerPage }),
+  const order = [{ publishedAt: "desc" as const }, { id: "asc" as const }];
+  // The newest items across the lane, plus each source's newest few, so a quiet source is never crowded off by a busy one.
+  const [newest, perSource, statuses, run] = await Promise.all([
+    db.newsItem.findMany({ where: { lane, sourceId: { in: sources.map((s) => s.id) } }, orderBy: order, take: NEWS.itemsPerPage }),
+    Promise.all(sources.map((s) => db.newsItem.findMany({ where: { lane, sourceId: s.id }, orderBy: order, take: NEWS.minPerSource }))),
     db.sourceStatus.findMany({ where: { sourceId: { in: sources.map((s) => s.id) } } }),
     db.refreshRun.findFirst({ where: { scope: scopeOf(lane), finishedAt: { not: null } }, orderBy: { finishedAt: "desc" } }),
   ]);
+  const byId = new Map([...newest, ...perSource.flat()].map((r) => [r.id, r]));
+  const rows = [...byId.values()].sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const last = new Map(statuses.map((s) => [s.sourceId, s.lastPublishedAt]));
   return {
     lane,
@@ -115,10 +120,25 @@ export async function getNewsPage(db: Db, lane: NewsLane, now: Date): Promise<Ne
   };
 }
 
+// Refreshes in flight, per database and lane, so a page-open refresh and a Refresh click that overlap share one run.
+const inflight = new WeakMap<Db, Map<NewsLane, Promise<NewsPageView>>>();
+
 // Fetches each source in the lane once, stores new items and updates SourceStatus. Writes a RefreshRun.
 // One source failing never blocks the others; each failure is named in the section status.
 // `news` is the Gmail read for the lane's inbox sources; tests pass a stub.
-export async function refreshNews(db: Db, lane: NewsLane, now: Date, news?: GmailNewsClient): Promise<NewsPageView> {
+export function refreshNews(db: Db, lane: NewsLane, now: Date, news?: GmailNewsClient): Promise<NewsPageView> {
+  const byLane = inflight.get(db) ?? new Map<NewsLane, Promise<NewsPageView>>();
+  inflight.set(db, byLane);
+  const running = byLane.get(lane);
+  if (running) return running;
+  const started = refreshLane(db, lane, now, news).finally(() => {
+    if (byLane.get(lane) === started) byLane.delete(lane);
+  });
+  byLane.set(lane, started);
+  return started;
+}
+
+async function refreshLane(db: Db, lane: NewsLane, now: Date, news?: GmailNewsClient): Promise<NewsPageView> {
   const run = await db.refreshRun.create({ data: { scope: scopeOf(lane), date: dayKey(now), startedAt: now } });
   const failures: SourceFailure[] = [];
   try {

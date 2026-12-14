@@ -37,7 +37,7 @@ test("a Tasks or GitHub failure is named in the section and the rest still loads
   const { db, cleanup } = await tempDb();
   try {
     await saveShippedNote(db, "2026-12-11", "Shipped the export");
-    const broken = { list: async () => { throw new Error("down"); }, complete: async () => {}, setDue: async () => {} };
+    const broken = { list: async () => { throw new Error("down"); }, complete: async () => {}, reopen: async () => {}, setDue: async () => {} };
     const section = await getShutdownSection(db, friday, broken, async () => { throw new Error("down"); });
     assert.equal(section.data.shippedNote, "Shipped the export");
     assert.deepEqual(section.status.failures.map((f) => f.source), ["Google Tasks", "GitHub"]);
@@ -180,7 +180,7 @@ test("no draft is made when the day already has a priority, when tasks or Calend
     assert.equal(failed.data.tomorrow.draft, null);
     assert.deepEqual(failed.status.failures.map((f) => f.source), ["Google Calendar"]);
 
-    const broken: TasksClient = { list: async () => { throw new Error("down"); }, complete: async () => {}, setDue: async () => {} };
+    const broken: TasksClient = { list: async () => { throw new Error("down"); }, complete: async () => {}, reopen: async () => {}, setDue: async () => {} };
     await refreshShutdownWith(db, friday, { tasks: broken, commitsFor: async () => [], calendar, ai });
 
     const empty = fakeTasksClient([]).client;

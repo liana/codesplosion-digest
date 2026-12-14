@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { dayKey } from "../lib/dates.ts";
 import type { NewsPageView } from "../lib/view-types.ts";
+import { postJson } from "./postJson.ts";
 
 export function useNewsPage(initial: NewsPageView) {
   const [page, setPage] = useState(initial);
@@ -10,19 +11,10 @@ export function useNewsPage(initial: NewsPageView) {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    try {
-      const res = await fetch("/api/refresh", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scope: initial.status.scope }),
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      setPage((await res.json()) as NewsPageView);
-    } catch {
-      setPage((p) => ({ ...p, status: { ...p.status, failures: [{ source: "the app", message: "Refresh didn't reach the app. Try again." }] } }));
-    } finally {
-      setRefreshing(false);
-    }
+    const res = await postJson<NewsPageView>("/api/refresh", { scope: initial.status.scope });
+    if (res.ok) setPage(res.data);
+    else setPage((p) => ({ ...p, status: { ...p.status, failures: [{ source: "the app", message: "Refresh didn't reach the app. Try again." }] } }));
+    setRefreshing(false);
   }, [initial.status.scope]);
 
   // One refresh per open, on a timer so the effect sets no state itself. A StrictMode remount clears the first timer.

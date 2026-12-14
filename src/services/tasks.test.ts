@@ -4,7 +4,7 @@ import { tempDb } from "../../test/db.ts";
 import { fakeTasksClient, task } from "../../test/fake-tasks-client.ts";
 import { GoogleSignInNeeded, type TasksClient } from "../contracts/tasks-client.ts";
 import { getShutdownSection } from "./shutdown.ts";
-import { completeTask, getTasksSection, rollForward } from "./tasks.ts";
+import { setTaskDone, getTasksSection, rollForward } from "./tasks.ts";
 
 const monday = new Date(2026, 11, 14, 10, 0); // Monday 2026-12-14
 
@@ -32,7 +32,7 @@ test("the section lists unfinished tasks due today or earlier plus tasks complet
 test("a missing or revoked token becomes a section failure naming the sign-in command", async () => {
   const { db, cleanup } = await tempDb();
   try {
-    const client: TasksClient = { list: async () => { throw new GoogleSignInNeeded("work"); }, complete: async () => {}, setDue: async () => {} };
+    const client: TasksClient = { list: async () => { throw new GoogleSignInNeeded("work"); }, complete: async () => {}, reopen: async () => {}, setDue: async () => {} };
     const section = await getTasksSection(db, monday, client);
     assert.deepEqual(section.data, []);
     assert.equal(section.status.refreshedAt, null);
@@ -45,7 +45,7 @@ test("a missing or revoked token becomes a section failure naming the sign-in co
 test("any other failure is a plain message that leaks nothing", async () => {
   const { db, cleanup } = await tempDb();
   try {
-    const client: TasksClient = { list: async () => { throw new Error("Bearer abc123"); }, complete: async () => {}, setDue: async () => {} };
+    const client: TasksClient = { list: async () => { throw new Error("Bearer abc123"); }, complete: async () => {}, reopen: async () => {}, setDue: async () => {} };
     const section = await getTasksSection(db, monday, client);
     assert.equal(section.status.failures[0].message, "Google Tasks didn't load. Refresh to try again.");
   } finally {
@@ -53,10 +53,16 @@ test("any other failure is a plain message that leaks nothing", async () => {
   }
 });
 
-test("completeTask calls complete once and nothing else", async () => {
+test("setTaskDone with done calls complete once and nothing else", async () => {
   const { client, calls } = fakeTasksClient([task("a", "2026-12-14")]);
-  await completeTask(client, "a");
+  await setTaskDone(client, "a", true);
   assert.deepEqual(calls, ["complete:a"]);
+});
+
+test("setTaskDone without done calls reopen once and nothing else", async () => {
+  const { client, calls } = fakeTasksClient([task("a", "2026-12-14", "2026-12-14")]);
+  await setTaskDone(client, "a", false);
+  assert.deepEqual(calls, ["reopen:a"]);
 });
 
 test("undated open tasks follow the dated ones, oldest due first, and completed tasks come last", async () => {
@@ -129,6 +135,7 @@ test("a roll-forward that fails partway leaves rolledForwardAt unset, and a retr
     const flaky: TasksClient = {
       list: (q) => client.list(q),
       complete: (id) => client.complete(id),
+      reopen: (id) => client.reopen(id),
       setDue: async (id, due) => {
         if (++setDueCalls === 2) throw new Error("Google hiccup");
         await client.setDue(id, due);
@@ -164,7 +171,7 @@ test("roll-forward asks Google only for open tasks", async () => {
   const { db, cleanup } = await tempDb();
   try {
     const queries: object[] = [];
-    const client: TasksClient = { list: async (q) => (queries.push(q), []), complete: async () => {}, setDue: async () => {} };
+    const client: TasksClient = { list: async (q) => (queries.push(q), []), complete: async () => {}, reopen: async () => {}, setDue: async () => {} };
     await rollForward(db, client, "2026-12-14", monday);
     assert.equal((queries[0] as { skipCompleted?: boolean }).skipCompleted, true);
   } finally {
@@ -189,7 +196,7 @@ test("the Tasks and Shutdown sections of one page load share a single Google rea
 
     // a read started before a write is not handed to a caller that comes after it
     const slow = getTasksSection(db, monday, client);
-    await completeTask(client, "a");
+    await setTaskDone(client, "a", true);
     await getTasksSection(db, monday, client);
     await slow;
     assert.equal(calls.filter((c) => c === "list").length, 4);

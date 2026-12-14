@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { tempDb } from "../db.ts";
 import { GoogleSignInNeeded } from "../../src/contracts/tasks-client.ts";
 import type { TasksClient } from "../../src/contracts/tasks-client.ts";
-import { completeTask, getTasksSection, rollForward } from "../../src/services/tasks.ts";
+import { setTaskDone, getTasksSection, rollForward } from "../../src/services/tasks.ts";
 import { at, done, open, StubClient } from "./stub-client.ts";
 
 const FRI = "2026-12-11";
@@ -74,7 +74,7 @@ test("roll-forward never moves a task due after the day, even if the client retu
 
 test("completing a task calls complete once and nothing else", async () => {
   const client = new StubClient([open("t1", FRI)]);
-  await completeTask(client, "t1");
+  await setTaskDone(client, "t1", true);
   assert.deepEqual(client.calls, [{ op: "complete", taskId: "t1" }]);
 });
 
@@ -111,6 +111,7 @@ test("a missing work sign-in gives an empty section and one failure naming the s
         throw new GoogleSignInNeeded("work");
       },
       complete: async () => assert.fail("no write"),
+      reopen: async () => assert.fail("no write"),
       setDue: async () => assert.fail("no write"),
     };
     const section = await getTasksSection(t.db, at(FRI), client);

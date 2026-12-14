@@ -2,7 +2,9 @@
 export const WEATHER = {
   url: "https://api.open-meteo.com/v1/forecast",
   unit: "F",
-  fallbackCity: { name: "Boston", lat: 42.36, lon: -71.06 }, // used when browser location is unavailable
+  // Used when browser location is unavailable. private/fallback-city.json replaces it with the user's own city.
+  fallbackCity: { name: "Boston, MA", lat: 42.36, lon: -71.06 },
+  fallbackCityFile: "private/fallback-city.json", // { "name": "Town, ST", "lat": 0, "lon": 0 }
 } as const;
 
 export const QUOTE = {

@@ -40,8 +40,17 @@ export async function tasks(ctx: SmokeContext) {
   await page.reload();
   await page.getByText("Send the invoice reminder").waitFor();
   assert.equal(await box(page, "s-draft").isChecked(), true);
-  assert.equal(await box(page, "s-draft").isDisabled(), true);
   assert.match((await count(page).textContent()) ?? "", /2 of 6 done/);
+  ctx.ok();
+
+  ctx.step("unchecking a task marks it not done in Google, and checking it again marks it done");
+  await box(page, "s-draft").click();
+  await page.waitForFunction(() => /1 of 6 done/.test(document.body.textContent ?? ""));
+  await page.reload();
+  await page.getByText("Send the invoice reminder").waitFor();
+  assert.equal(await box(page, "s-draft").isChecked(), false);
+  await box(page, "s-draft").click();
+  await page.waitForFunction(() => /2 of 6 done/.test(document.body.textContent ?? ""));
   ctx.ok();
 
   ctx.step("the priority card edits and saves, and keeps it after a reload");
@@ -61,12 +70,17 @@ export async function tasks(ctx: SmokeContext) {
   const shipped = page.locator(".shipped");
   await shipped.getByText("Draft the sprint demo outline").waitFor();
   await shipped.getByText("Reply about the data export").waitFor();
-  await page.getByLabel("Add a line about what shipped").fill("Wrapped the demo outline");
-  await page.getByLabel("Add a line about what shipped").blur();
-  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: "Add a line" }).click();
+  await page.getByLabel("What shipped").fill("Wrapped the demo outline");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByText("No line about what shipped yet.").waitFor(); // Cancel saves nothing
+  await page.getByRole("button", { name: "Add a line" }).click();
+  await page.getByLabel("What shipped").fill("Wrapped the demo outline");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await shipped.locator(".note", { hasText: "Wrapped the demo outline" }).waitFor();
   await page.reload();
   await page.getByText("What shipped today").waitFor();
-  assert.equal(await page.getByLabel("Add a line about what shipped").inputValue(), "Wrapped the demo outline");
+  await page.locator(".shipped .note", { hasText: "Wrapped the demo outline" }).waitFor();
   ctx.ok();
 
   ctx.step(`roll-forward moves the 3 dated tasks to ${next} and leaves the undated one`);
@@ -100,19 +114,24 @@ export async function tasks(ctx: SmokeContext) {
   await page.reload(); // Shutdown opens with no priority, so it asks for the draft, which the recorded shutdown now allows
   await page.getByText("What shipped today").waitFor();
   await page.getByText(/Drafted from: task “Send the invoice reminder” · meeting “Kickoff with Marlow Robotics”/).waitFor();
-  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), draftText);
+  const tomorrow = page.locator(".tomorrow");
+  await tomorrow.locator(".prio", { hasText: draftText }).waitFor();
+  await tomorrow.getByRole("button", { name: "Edit" }).click();
+  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), draftText); // editing starts from the draft
   await page.getByLabel("Tomorrow's priority").fill("Ship the revised proposal");
   await page.reload();
   await page.getByText("What shipped today").waitFor();
-  // Typed but never accepted, so the field shows the AI draft again, not the typed line.
+  // Typed but never saved, so the card shows the AI draft again, not the typed line.
   await page.getByText(/Drafted from:/).waitFor();
-  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), draftText);
+  await tomorrow.locator(".prio", { hasText: draftText }).waitFor();
+  await tomorrow.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel("Tomorrow's priority").fill("Ship the revised proposal");
   await page.getByRole("button", { name: "Save priority" }).click();
   await page.getByText(`saved for ${next}`).waitFor();
+  await tomorrow.locator(".prio", { hasText: "Ship the revised proposal" }).waitFor();
   await page.reload();
   await page.getByText(`saved for ${next}`).waitFor();
-  assert.equal(await page.getByLabel("Tomorrow's priority").inputValue(), "Ship the revised proposal");
+  await tomorrow.locator(".prio", { hasText: "Ship the revised proposal" }).waitFor();
   ctx.ok();
   await context.close();
 }

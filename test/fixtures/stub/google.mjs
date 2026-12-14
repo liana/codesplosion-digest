@@ -53,9 +53,10 @@ async function tasksApi(url, init) {
     if (!task) return json({ error: "not found" }, 404);
     const body = JSON.parse(String(init?.body ?? "{}"));
     if (task.id === "s-fail" && body.status) return json({ error: "backend error" }, 500); // completing this one fails; moving its date works
-    const keys = Object.keys(body);
-    if (keys.length !== 1 || !(keys[0] === "status" || keys[0] === "due")) return json({ error: "unexpected write" }, 400);
+    const keys = Object.keys(body).sort().join(",");
+    if (!["status", "due", "completed,status"].includes(keys)) return json({ error: "unexpected write" }, 400);
     if (body.status === "completed") Object.assign(task, { status: "completed", completed: new Date().toISOString() });
+    else if (body.status === "needsAction" && body.completed === null) { task.status = "needsAction"; delete task.completed; }
     else if (body.due) task.due = body.due;
     return json(task);
   }

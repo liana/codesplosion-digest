@@ -4,6 +4,7 @@
 import type { Db } from "../lib/db.ts";
 import type { PulseView, Section, SourceFailure } from "../lib/view-types.ts";
 import { AI_BUDGET } from "../config/models.ts";
+import { PULSE } from "../config/pulse.ts";
 import { PULSE_SOURCES } from "../lib/pulse-sources.ts";
 import { dayKey } from "../lib/dates.ts";
 import { weekSpend } from "../lib/ai-spend.ts";
@@ -24,13 +25,30 @@ const LIVE: PulseSources = { anthropicToday: fetchAnthropicToday, sessions: read
 
 const EMPTY_SESSIONS: PulseView["sessions"] = { over150k: 0, over200k: 0, largest: null, byProjectDay: [] };
 
-export async function buildPulse(db: Db, now: Date, sources: PulseSources = LIVE): Promise<{ data: PulseView; failures: SourceFailure[] }> {
+// Live readings kept in memory per sources object, so page loads within PULSE.cacheMs reuse them.
+// A refresh always reads live and replaces them. A failed reading is never kept, and a new day reads again.
+type Live = "anthropicToday" | "sessions" | "commits";
+const kept = new WeakMap<PulseSources, Partial<Record<Live, { at: number; day: string; value: unknown }>>>();
+
+function reading<T>(sources: PulseSources, key: Live, now: Date, fresh: boolean, read: () => Promise<T>): Promise<T> {
+  const entries = kept.get(sources) ?? {};
+  kept.set(sources, entries);
+  const hit = entries[key];
+  const age = hit ? now.getTime() - hit.at : -1;
+  if (!fresh && hit && hit.day === dayKey(now) && age >= 0 && age < PULSE.cacheMs) return Promise.resolve(hit.value as T);
+  return read().then((value) => {
+    entries[key] = { at: now.getTime(), day: dayKey(now), value };
+    return value;
+  });
+}
+
+export async function buildPulse(db: Db, now: Date, sources: PulseSources = LIVE, fresh = true): Promise<{ data: PulseView; failures: SourceFailure[] }> {
   const failures: SourceFailure[] = [];
   const [spend, anthropicToday, sessions, commits] = await Promise.all([
     (sources.weekSpend ?? weekSpend)(db, now),
-    sources.anthropicToday(now).catch(() => (failures.push(fail(PULSE_SOURCES.anthropic, "Today's usage and cost")), null)),
-    sources.sessions(now).then((r) => r.summary).catch(() => (failures.push(fail(PULSE_SOURCES.logs, "Session sizes")), EMPTY_SESSIONS)),
-    sources.commits(dayKey(now)).catch(() => (failures.push(fail(PULSE_SOURCES.github, "Today's commits")), [])),
+    reading(sources, "anthropicToday", now, fresh, () => sources.anthropicToday(now)).catch(() => (failures.push(fail(PULSE_SOURCES.anthropic, "Today's usage and cost")), null)),
+    reading(sources, "sessions", now, fresh, () => sources.sessions(now).then((r) => r.summary)).catch(() => (failures.push(fail(PULSE_SOURCES.logs, "Session sizes")), EMPTY_SESSIONS)),
+    reading(sources, "commits", now, fresh, () => sources.commits(dayKey(now))).catch(() => (failures.push(fail(PULSE_SOURCES.github, "Today's commits")), [])),
   ]);
   return {
     data: {
@@ -52,9 +70,10 @@ function section(data: PulseView, failures: SourceFailure[], now: Date): Section
   return { data, status: { scope: "PULSE", refreshedAt: now.toISOString(), failures } };
 }
 
-// Every source reads live, so loading the page and refreshing give the same answer; refreshing also records the run.
+// Page load: spend reads the database, and the live sources reuse readings younger than PULSE.cacheMs.
+// Refreshing reads every source live and records the run.
 export async function getPulseSection(db: Db, now: Date, sources?: PulseSources): Promise<Section<"pulse">> {
-  const { data, failures } = await buildPulse(db, now, sources);
+  const { data, failures } = await buildPulse(db, now, sources, false);
   return section(data, failures, now);
 }
 

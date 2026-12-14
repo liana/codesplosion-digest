@@ -14,6 +14,9 @@ export function fakeTasksClient(initial: RawTask[]) {
     async complete(id) {
       calls.push(`complete:${id}`);
     },
+    async reopen(id) {
+      calls.push(`reopen:${id}`);
+    },
     async setDue(id, due) {
       calls.push(`setDue:${id}:${due}`);
       const t = tasks.find((x) => x.id === id);

@@ -6,6 +6,7 @@ import { dayKey } from "../lib/dates.ts";
 import { applyMoodDay } from "../lib/mood.ts";
 import type { Banner } from "../lib/view-types.ts";
 import { useGeolocation } from "./useGeolocation.ts";
+import { postJson } from "./postJson.ts";
 
 export function useBanner(initial: Banner) {
   const [banner, setBanner] = useState(initial);
@@ -17,26 +18,13 @@ export function useBanner(initial: Banner) {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    try {
-      const coords = await getCoords();
-      const res = await fetch("/api/refresh", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scope: "CONTEXT", ...(coords ? { coords } : {}) }),
-      });
-      if (!res.ok) throw new Error(String(res.status));
-      const next = (await res.json()) as Banner;
-      // Mood saves are the source of truth for mood, and the last good weather stays when this refresh could not get any.
-      setBanner((b) => ({ ...next, weather: next.weather ?? b.weather, today: b.today, history: b.history }));
-    } catch {
-      setBanner((b) => ({
-        ...b,
-        status: { ...b.status, failures: [{ source: "the app", message: "Refresh didn't reach the app. Try again." }] },
-      }));
-    } finally {
-      setSettled(true);
-      setRefreshing(false);
-    }
+    const coords = await getCoords();
+    const res = await postJson<Banner>("/api/refresh", { scope: "CONTEXT", ...(coords ? { coords } : {}) });
+    // Mood saves are the source of truth for mood, and the last good weather stays when this refresh could not get any.
+    if (res.ok) setBanner((b) => ({ ...res.data, weather: res.data.weather ?? b.weather, today: b.today, history: b.history }));
+    else setBanner((b) => ({ ...b, status: { ...b.status, failures: [{ source: "the app", message: "Refresh didn't reach the app. Try again." }] } }));
+    setSettled(true);
+    setRefreshing(false);
   }, [getCoords]);
 
   useEffect(() => {
@@ -47,14 +35,9 @@ export function useBanner(initial: Banner) {
 
   const setMood = useCallback(async (date: string, slot: "morning" | "evening", value: number | null) => {
     setMoodError(null);
-    try {
-      const res = await fetch("/api/mood", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ date, slot, value }) });
-      if (!res.ok) throw new Error(String(res.status));
-      const day = (await res.json()) as MoodDay;
-      setBanner((b) => applyMoodDay(b, day, dayKey(new Date())));
-    } catch {
-      setMoodError("The check-in didn't save. Try again.");
-    }
+    const res = await postJson<MoodDay>("/api/mood", { date, slot, value });
+    if (res.ok) setBanner((b) => applyMoodDay(b, res.data, dayKey(new Date())));
+    else setMoodError("The check-in didn't save. Try again.");
   }, []);
 
   return { banner, refreshing, settled, refresh, setMood, moodError };

@@ -1,5 +1,5 @@
-// The TasksClient over the Google Tasks REST API. The app's only Tasks calls: one read (list) and two writes
-// (complete, setDue). Every request passes through `call`, which refuses any other verb or path.
+// The TasksClient over the Google Tasks REST API. The app's only Tasks calls: one read (list) and three writes
+// (complete, reopen, setDue). Every request passes through `call`, which refuses any other verb or path.
 import { GOOGLE_API, TASK_LISTS } from "../../config/google.ts";
 import { GoogleSignInNeeded, type RawTask, type TasksClient } from "../../contracts/tasks-client.ts";
 import { addDays, dayKey, fromDayKey } from "../dates.ts";
@@ -30,13 +30,15 @@ const READ_PATHS = [/^\/users\/@me\/lists$/, /^\/lists\/[^/]+\/tasks$/];
 const WRITE_PATH = /^\/lists\/[^/]+\/tasks\/[^/]+$/;
 const DUE_BODY = /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/;
 
-// True for the one read and the two writes: GET of a list or its tasks, PATCH of exactly {status:"completed"} or exactly {due}.
+// True for the one read and the three writes: GET of a list or its tasks, PATCH of exactly {status:"completed"},
+// exactly {status:"needsAction", completed:null}, or exactly {due}.
 export function allowedCall(method: string, pathname: string, body: Record<string, unknown> | undefined): boolean {
   if (!pathname.startsWith(`${API_PREFIX}/`)) return false;
   const path = pathname.slice(API_PREFIX.length);
   if (method === "GET") return body === undefined && READ_PATHS.some((p) => p.test(path));
   if (method !== "PATCH" || !WRITE_PATH.test(path) || !body) return false;
   const keys = Object.keys(body);
+  if (keys.length === 2) return keys.includes("status") && keys.includes("completed") && body.status === "needsAction" && body.completed === null;
   if (keys.length !== 1) return false;
   if (keys[0] === "status") return body.status === "completed";
   return keys[0] === "due" && typeof body.due === "string" && DUE_BODY.test(body.due);
@@ -63,7 +65,7 @@ export function createTasksClient(deps: Deps): TasksClient {
     throw new GoogleError(`${TASK_LISTS.envVar} must be "test" or unset.`);
   }
 
-  async function call<T>(method: "GET" | "PATCH", path: string, opts: { query?: Record<string, string>; body?: Record<string, string> } = {}): Promise<T> {
+  async function call<T>(method: "GET" | "PATCH", path: string, opts: { query?: Record<string, string>; body?: Record<string, string | null> } = {}): Promise<T> {
     const url = new URL(`${GOOGLE_API.tasks}${path}`);
     if (url.origin !== new URL(GOOGLE_API.tasks).origin || !allowedCall(method, url.pathname, opts.body)) {
       throw new GoogleError(`Refusing Google Tasks call ${method} ${url.pathname}.`);
@@ -155,12 +157,17 @@ export function createTasksClient(deps: Deps): TasksClient {
       return [...byId.values()];
     },
 
-    // Write 1 of 2.
+    // Write 1 of 3.
     async complete(taskId) {
       await call("PATCH", `${listPath(await resolveList())}/${encodeURIComponent(taskId)}`, { body: { status: "completed" } });
     },
 
-    // Write 2 of 2.
+    // Write 2 of 3: Google clears the completion time only when it is sent as null.
+    async reopen(taskId) {
+      await call("PATCH", `${listPath(await resolveList())}/${encodeURIComponent(taskId)}`, { body: { status: "needsAction", completed: null } });
+    },
+
+    // Write 3 of 3.
     async setDue(taskId, due) {
       await call("PATCH", `${listPath(await resolveList())}/${encodeURIComponent(taskId)}`, { body: { due: `${due}T00:00:00.000Z` } });
     },
