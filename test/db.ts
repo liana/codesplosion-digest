@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createClient } from "@libsql/client";
-import { makeDb } from "../src/lib/db.ts";
+import { makeDb } from "../src/lib/make-db.ts"; // never src/lib/db.ts: importing it opens the app database
 
 export async function migrate(file: string): Promise<void> {
   const client = createClient({ url: `file:${file}` });
