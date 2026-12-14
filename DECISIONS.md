@@ -40,3 +40,14 @@ Decisions made while building the AI foundation (slice 3a). Eval results are app
 ## Eval results
 
 Not run yet. The first real run needs the user's approval because it spends money.
+
+### Eval run 2026-12-13
+
+Prompts brief-v2 and priority-v1. Models: fast claude-haiku-5-5, balanced claude-sonnet-5-5. Total spend $0.0036.
+
+| Task | Tier | Calls | Schema valid | Quote survival | ID pass | Agreement | Cost per call | Clears the bar |
+|---|---|---|---|---|---|---|---|---|
+| Brief | fast | 10 | 100% | 100% | n/a | 100% | $0.0003 | yes |
+| Priority | fast | 8 | 100% | n/a | 100% | 100% | $0.0001 | yes |
+
+Lowest tier that clears the bar: brief fast, priority fast.
