@@ -108,7 +108,7 @@ Two tasks. Both work only from facts the app already collected, and code checks 
 | Task | When | Inputs | Output |
 |---|---|---|---|
 | Dossier brief | Once per meeting at the morning refresh; rerun when a new email or note arrives | That meeting's collected facts: the company's subject pages edited in the last 60 days and the last 5 email threads | 2 to 4 statements |
-| Tomorrow's priority | At shutdown | Open tasks, tomorrow's meetings, what shipped today | One priority, editable |
+| Tomorrow's priority | At shutdown | Open tasks due by the next business day (so tasks rolled forward today count; decided Dec 15), tomorrow's meetings, what shipped today | One priority, editable |
 
 How the output is confirmed:
 - **Facts first:** dossier facts show with or without the brief. A failed brief shows "Couldn't write the brief" and nothing else changes. A failed priority leaves the field empty to type.

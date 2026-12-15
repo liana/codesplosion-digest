@@ -13,11 +13,12 @@ import { getCommits } from "./github.ts";
 import { draftPriority, getPriorityView } from "./priority.ts";
 import { assertNotFuture } from "../lib/request-date.ts";
 import { shutdownOpen } from "../lib/workday.ts";
-import { isUnfinished, readTasks } from "./tasks.ts";
+import type { ListQuery } from "../lib/google/tasks-rest.ts";
+import { isUnfinished, readTasks, TASKS_SOURCE } from "./tasks.ts";
 
 export const SHIPPED_NOTE_MAX = 280;
 
-type Read = { section: Section<"shutdown">; open: RawTask[]; completed: RawTask[]; tasksFailed: boolean; commits: Commit[]; tomorrow: string };
+type Read = { section: Section<"shutdown">; completed: RawTask[]; tasksFailed: boolean; commits: Commit[]; tomorrow: string };
 
 async function readShutdown(db: Db, now: Date, client: TasksClient, commitsFor: (date: string) => Promise<Commit[]>): Promise<Read> {
   const date = dayKey(now);
@@ -47,7 +48,6 @@ async function readShutdown(db: Db, now: Date, client: TasksClient, commitsFor: 
       },
       status: { scope: "SHUTDOWN", refreshedAt: failures.length ? null : now.toISOString(), failures },
     },
-    open: raw.filter((t) => t.completedOn === null),
     completed: raw.filter((t) => t.completedOn === date),
     tasksFailed: failure !== null,
     commits: commits.list,
@@ -73,10 +73,11 @@ export type ShutdownDeps = {
 
 // The shutdown section, with tomorrow's priority drafted once when the day has neither a saved priority nor a draft, and only
 // at shutdown: after the shutdown time, or once today's shutdown is recorded. A morning task, roll-forward or Refresh never drafts.
-// The draft needs the open tasks and the next business day's calendar; if either can't be read, nothing is drafted and the
-// field stays empty to type.
+// The draft needs the open tasks due by the next business day (so a task rolled forward today still counts) and that day's
+// calendar; if either can't be read, nothing is drafted and the field stays empty to type.
 export async function refreshShutdownWith(db: Db, now: Date, deps: ShutdownDeps = {}): Promise<Section<"shutdown">> {
-  const read = await readShutdown(db, now, deps.tasks ?? getTasksClient(), deps.commitsFor ?? getCommits);
+  const client = deps.tasks ?? getTasksClient();
+  const read = await readShutdown(db, now, client, deps.commitsFor ?? getCommits);
   const { section } = read;
   const next = section.data.tomorrow;
   if (next.text !== null || next.draft !== null || read.tasksFailed) return section;
@@ -95,7 +96,17 @@ export async function refreshShutdownWith(db: Db, now: Date, deps: ShutdownDeps 
     const failures = [...section.status.failures, { source: "Google Calendar", message: googleMessage(err, "Google Calendar didn't load. Refresh to try again.") }];
     return { ...section, status: { ...section.status, refreshedAt: null, failures } };
   }
-  const tasks = read.open.filter((t) => t.title.trim()).map((t) => ({ id: t.id, title: t.title, due: t.due }));
+  // Today's read stops at today, so roll-forward would hide every moved task from the draft. Read once more up to the next
+  // business day; this runs at most once a day, right before the draft.
+  let ahead: RawTask[];
+  try {
+    const query: ListQuery = { dueOnOrBefore: read.tomorrow, completedOn: section.data.date, skipCompleted: true };
+    ahead = (await client.list(query)).filter((t) => t.completedOn === null);
+  } catch (err) {
+    const failures = [...section.status.failures, { source: TASKS_SOURCE, message: googleMessage(err, "Google Tasks didn't load. Refresh to try again.") }];
+    return { ...section, status: { ...section.status, refreshedAt: null, failures } };
+  }
+  const tasks = ahead.filter((t) => t.title.trim()).map((t) => ({ id: t.id, title: t.title, due: t.due }));
   if (tasks.length === 0 && meetings.length === 0) return section;
 
   const shipped = [

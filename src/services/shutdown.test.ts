@@ -9,6 +9,7 @@ import type { CalendarClient, RawEvent } from "../contracts/calendar-client.ts";
 import { GoogleSignInNeeded, type TasksClient } from "../contracts/tasks-client.ts";
 import { acceptPriority, getPriorityView } from "./priority.ts";
 import { getShutdownSection, refreshShutdownWith, saveShippedNote, shutdownNow } from "./shutdown.ts";
+import { rollForward } from "./tasks.ts";
 
 const friday = new Date(2026, 11, 11, 16, 30);
 const commit: Commit = { repo: "demo-repo", sha: "abc1234", message: "Add the export job", url: "https://git.example/demo-repo/abc1234", at: "2026-12-11T09:00:00-05:00" };
@@ -160,6 +161,40 @@ test("shutdown drafts tomorrow's priority once from open tasks, tomorrow's timed
     assert.equal(row.text, null); // a draft is never saved as the priority
     await refreshShutdownWith(db, friday, deps);
     assert.equal(ai.requests.length, 1, "drafted once");
+  } finally {
+    await cleanup();
+  }
+});
+
+test("a task rolled forward before shutdown still feeds tomorrow's draft; tasks due after the next business day do not", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("b", "2026-12-11"), task("later", "2026-12-15"), task("e", null)]);
+    const calendar: CalendarClient = { listEvents: async () => [] };
+    const ai = draftReply("Do Task b.", [{ kind: "task", id: "b" }]);
+    await rollForward(db, client, "2026-12-11", friday); // Task b moves to Monday, the next business day
+    const section = await refreshShutdownWith(db, friday, { tasks: client, commitsFor: async () => [], calendar, ai });
+    assert.equal(section.data.tomorrow.draft?.text, "Do Task b.");
+    const sent = ai.requests[0].user;
+    assert.match(sent, /task b \| Task b \| due 2026-12-14/);
+    assert.match(sent, /task e \| Task e/); // undated tasks still count
+    assert.doesNotMatch(sent, /Task later/);
+  } finally {
+    await cleanup();
+  }
+});
+
+test("when the look-ahead Tasks read fails, nothing is drafted and Google Tasks is named", async () => {
+  const { db, cleanup } = await tempDb();
+  try {
+    const { client } = fakeTasksClient([task("b", "2026-12-11")]);
+    let reads = 0;
+    const flaky: TasksClient = { ...client, list: async (q) => (++reads === 1 ? client.list(q) : Promise.reject(new Error("down"))) };
+    const ai = draftReply("Do Task b.", [{ kind: "task", id: "b" }]);
+    const section = await refreshShutdownWith(db, friday, { tasks: flaky, commitsFor: async () => [], calendar: { listEvents: async () => [] }, ai });
+    assert.equal(section.data.tomorrow.draft, null);
+    assert.deepEqual(section.status.failures.map((f) => f.source), ["Google Tasks"]);
+    assert.equal(ai.requests.length, 0);
   } finally {
     await cleanup();
   }

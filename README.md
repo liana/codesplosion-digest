@@ -63,7 +63,7 @@ After a schema change, restart the dev server. `src/lib/db.ts` keeps one Prisma 
 Two machine-wide pieces live in `~/.claude`, outside this repo. `npm run pack:private` carries both under `claude-home/`; copy them into `~/.claude` on the new machine. Both read the session transcript, never message content beyond token counts.
 
 - **Context guard hook** (`~/.claude/hooks/context-guard.sh`) warns before a prompt when the session is near 100K, 150K and 200K tokens. Add it to `~/.claude/settings.json` under `hooks.UserPromptSubmit`: `{ "hooks": [{ "type": "command", "command": "bash $HOME/.claude/hooks/context-guard.sh" }] }`.
-- **Status line** (`~/.claude/statusline-context.sh`) shows the current context size after the standard status line. Add it as `"statusLine": { "type": "command", "command": "$HOME/.claude/statusline-context.sh", "refreshInterval": 300 }`.
+- **Status line** (`~/.claude/statusline-context.sh`) shows the model and folder, followed by the current context size. Add it as `"statusLine": { "type": "command", "command": "$HOME/.claude/statusline-context.sh", "refreshInterval": 300 }`.
 
 Make both scripts executable with `chmod +x`.
 
