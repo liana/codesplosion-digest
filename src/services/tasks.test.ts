@@ -8,7 +8,7 @@ import { setTaskDone, getTasksSection, rollForward } from "./tasks.ts";
 
 const monday = new Date(2026, 11, 14, 10, 0); // Monday 2026-12-14
 
-test("the section lists unfinished tasks due today or earlier plus tasks completed today, with undated tasks after the dated ones", async () => {
+test("the section lists only unfinished tasks due today or earlier, with undated tasks after the dated ones", async () => {
   const { db, cleanup } = await tempDb();
   try {
     const { client } = fakeTasksClient([
@@ -21,7 +21,7 @@ test("the section lists unfinished tasks due today or earlier plus tasks complet
       task("done-yesterday", "2026-12-13", "2026-12-13"),
     ]);
     const section = await getTasksSection(db, monday, client);
-    assert.deepEqual(section.data.map((t) => [t.id, t.completed]), [["overdue", false], ["today", false], ["undated", false], ["done", true], ["done-undated", true]]);
+    assert.deepEqual(section.data.map((t) => t.id), ["overdue", "today", "undated"]);
     assert.equal(section.data.find((t) => t.id === "overdue")!.due, "2026-12-10"); // keeps its own date, so the card can mark it overdue
     assert.deepEqual(section.status.failures, []);
   } finally {
@@ -65,12 +65,12 @@ test("setTaskDone without done calls reopen once and nothing else", async () => 
   assert.deepEqual(calls, ["reopen:a"]);
 });
 
-test("undated open tasks follow the dated ones, oldest due first, and completed tasks come last", async () => {
+test("undated open tasks follow the dated ones, oldest due first", async () => {
   const { db, cleanup } = await tempDb();
   try {
     const { client } = fakeTasksClient([task("u1", null), task("done", "2026-12-14", "2026-12-14"), task("today", "2026-12-14"), task("old", "2026-12-01"), task("u2", null)]);
     const section = await getTasksSection(db, monday, client);
-    assert.deepEqual(section.data.map((t) => t.id), ["old", "today", "u1", "u2", "done"]);
+    assert.deepEqual(section.data.map((t) => t.id), ["old", "today", "u1", "u2"]);
     assert.equal(section.data.find((t) => t.id === "u1")!.due, null);
   } finally {
     await cleanup();
@@ -188,7 +188,8 @@ test("the Tasks and Shutdown sections of one page load share a single Google rea
       getShutdownSection(db, monday, client, async () => []),
     ]);
     assert.equal(calls.filter((c) => c === "list").length, 1);
-    assert.equal(tasksSection.data.length, 2);
+    assert.deepEqual(tasksSection.data.map((t) => t.id), ["a"]);
+    assert.deepEqual(shutdown.data.shippedTasks.map((t) => t.id), ["b"]); // completed today shows here instead
     assert.equal(shutdown.data.unfinishedCount, 1);
 
     await getTasksSection(db, monday, client); // a later load reads again

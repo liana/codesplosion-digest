@@ -1,33 +1,41 @@
-// Today's Google Tasks with checkboxes. Checking marks a task done in Google Tasks; unchecking marks it not done.
+// Today's open Google Tasks with checkboxes. Checking marks a task done in Google Tasks and takes it off the list; Undo marks it not done.
 import type { Section } from "../lib/view-types.ts";
+import type { Task } from "../contracts/views.ts";
 import { fromDayKey, shortDate } from "../lib/dates.ts";
 import { Status } from "./Status.tsx";
 
 type Props = {
   tasks: Section<"tasks">;
+  undoable: Task | null; // the task checked off last
   today: string; // "YYYY-MM-DD"; a task due before it is overdue
   error: string | null;
   pending: ReadonlySet<string>; // tasks with a write in flight
   onToggle: (id: string, title: string, done: boolean) => void;
 };
 
-export function TasksCard({ tasks, today, error, pending, onToggle }: Props) {
-  const done = tasks.data.filter((t) => t.completed).length;
+export function TasksCard({ tasks, undoable, today, error, pending, onToggle }: Props) {
+  const open = tasks.data.filter((t) => !t.completed);
   return (
     <div className="card">
-      <div className="card-head"><h2>Today&apos;s tasks</h2><span className="right"><span className="label" style={{ margin: 0 }}>{done} of {tasks.data.length} done</span></span></div>
-      {tasks.data.length === 0 && tasks.status.failures.length === 0 && <p className="empty">Nothing due today.</p>}
+      <div className="card-head"><h2>Today&apos;s tasks</h2><span className="right"><span className="label" style={{ margin: 0 }}>{open.length} open</span></span></div>
+      {open.length === 0 && tasks.status.failures.length === 0 && <p className="empty">No open tasks.</p>}
       <ul className="tasks">
-        {tasks.data.map((t) => (
-          <li key={t.id} className={t.completed ? "done" : undefined} data-task={t.id}>
+        {open.map((t) => (
+          <li key={t.id} data-task={t.id}>
             <label>
-              <input type="checkbox" checked={t.completed} disabled={pending.has(t.id)} onChange={() => onToggle(t.id, t.title, !t.completed)} />
+              <input type="checkbox" checked={false} disabled={pending.has(t.id)} onChange={() => onToggle(t.id, t.title, true)} />
               <span>{t.title}</span>
-              {!t.completed && t.due !== null && t.due < today && <small className="overdue">overdue, due {shortDate(fromDayKey(t.due))}</small>}
+              {t.due !== null && t.due < today && <small className="overdue">overdue, due {shortDate(fromDayKey(t.due))}</small>}
             </label>
           </li>
         ))}
       </ul>
+      {undoable && (
+        <p className="status" role="status">
+          &ldquo;{undoable.title}&rdquo; is done.{" "}
+          <button type="button" className="linkish" disabled={pending.has(undoable.id)} onClick={() => onToggle(undoable.id, undoable.title, false)}>Undo</button>
+        </p>
+      )}
       {error && <p className="status problem-line" role="alert">{error}</p>}
       <Status status={tasks.status} label="Google Tasks" />
     </div>

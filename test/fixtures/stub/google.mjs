@@ -35,7 +35,11 @@ async function tasksApi(url, init) {
   const method = init?.method ?? "GET";
   const path = url.pathname.replace("/tasks/v1", "");
   const q = url.searchParams;
-  if (method === "GET" && path === "/lists/@default/tasks") {
+  if (method === "GET" && path === "/users/@me/lists") {
+    return json({ items: [{ id: "L-later", title: "February 2031" }, { id: "L-ideas", title: "Ideas" }, { id: "L-month", title: "January 2031" }] });
+  }
+  if (method === "GET" && path === "/lists/L-later/tasks") return json({ items: [] });
+  if (method === "GET" && path === "/lists/L-month/tasks") {
     const showCompleted = q.get("showCompleted") === "true";
     const dueMax = q.get("dueMax");
     const min = q.get("completedMin");
@@ -47,7 +51,7 @@ async function tasksApi(url, init) {
     });
     return json({ items });
   }
-  const one = path.match(/^\/lists\/@default\/tasks\/([^/]+)$/);
+  const one = path.match(/^\/lists\/L-month\/tasks\/([^/]+)$/);
   if (method === "PATCH" && one) {
     const task = tasks.find((t) => t.id === one[1]);
     if (!task) return json({ error: "not found" }, 404);

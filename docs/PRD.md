@@ -124,7 +124,8 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 | Requirement | Rationale | Stage |
 |---|---|---|
 | The user shall see today's tasks, including overdue and undated ones, and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
-| The user shall uncheck a task checked off by mistake, which marks it not done in the task list | A mis-click is undone where it happened | 2 |
+| The user shall see only unfinished tasks, from every task list named for a month and year | Finished work leaves the list and shows in what shipped | 2 |
+| The user shall undo a task checked off by mistake, which marks it not done in the task list | A mis-click is undone where it happened | 2 |
 | The user shall see today's tasks in the all-day column beside the meetings | Tasks last all day, so they stay in view | 2 |
 
 ### Pulse

@@ -96,7 +96,6 @@
   .tasks { list-style: none; margin: 0.5rem 0 0; padding: 0; display: grid; gap: 0.35rem; }
   .tasks label { display: flex; gap: 0.55rem; align-items: flex-start; font-size: 0.9rem; line-height: 1.35; }
   .tasks input { accent-color: var(--stem); width: 1rem; height: 1rem; margin-top: 0.1rem; flex: none; }
-  .tasks .done span { text-decoration: line-through; color: var(--moss-soft); }
   .spend { height: 10px; border-radius: 99px; background: var(--glasshouse); overflow: hidden; display: flex; margin: 0.45rem 0 0.3rem; }
   .spend i { display: block; height: 100%; }
   .kv { display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 0.75rem; font-size: 0.85rem; margin-top: 0.6rem; }

@@ -7,7 +7,16 @@ import type { TokenProvider } from "./token.ts";
 
 type Call = { method: string; url: URL; body: Record<string, string> | null };
 
-function setup(handler: (call: Call) => Response, list: "live" | "test" = "live") {
+type List = { id: string; title: string };
+const MONTH: List[] = [{ id: "M1", title: "December 2026" }];
+
+const isOpenRead = (c: Call) => c.method === "GET" && c.url.searchParams.get("showCompleted") === "false";
+// Answers every open read with these tasks and everything else with nothing, so writes to them can find their list.
+const holding = (...ids: string[]) => (c: Call) => Response.json(isOpenRead(c) ? { items: ids.map((id) => ({ id, status: "needsAction" })) } : {});
+const patches = (calls: Call[]) => calls.filter((c) => c.method === "PATCH");
+
+// `lists` answers the task-lists read; the handler answers everything else.
+function setup(handler: (call: Call) => Response, list: "live" | "test" = "live", lists: List[] = MONTH) {
   const calls: Call[] = [];
   let invalidated = 0;
   const invalidatedWith: string[] = [];
@@ -18,7 +27,7 @@ function setup(handler: (call: Call) => Response, list: "live" | "test" = "live"
     doFetch: async (url, init) => {
       const call = { method: init?.method ?? "GET", url: new URL(url), body: init?.body ? JSON.parse(init.body as string) : null };
       calls.push(call);
-      return handler(call);
+      return call.url.pathname.endsWith("/users/@me/lists") && lists.length ? Response.json({ items: lists }) : handler(call);
     },
   });
   return { client, calls, invalidated: () => invalidated, invalidatedWith };
@@ -51,7 +60,7 @@ test("list returns open tasks that are undated or due on or before the day (not 
     ["c", "2026-12-14", "2026-12-14"],
   ]);
   const open = calls.find((c) => c.url.searchParams.get("showCompleted") === "false")!;
-  assert.equal(open.url.pathname, "/tasks/v1/lists/@default/tasks");
+  assert.equal(open.url.pathname, "/tasks/v1/lists/M1/tasks");
   assert.equal(open.url.searchParams.has("dueMax"), false); // dueMax would drop undated tasks; the date filter runs locally
 });
 
@@ -67,17 +76,17 @@ test("list follows page tokens", async () => {
 });
 
 test("complete and setDue are single PATCH calls with only the one field", async () => {
-  const { client, calls } = setup(() => Response.json({}));
+  const { client, calls } = setup(holding("t1", "t2"));
   await client.complete("t1");
   await client.setDue("t2", "2026-12-14");
-  assert.deepEqual(calls.map((c) => [c.method, c.url.pathname, c.body]), [
-    ["PATCH", "/tasks/v1/lists/@default/tasks/t1", { status: "completed" }],
-    ["PATCH", "/tasks/v1/lists/@default/tasks/t2", { due: "2026-12-14T00:00:00.000Z" }],
+  assert.deepEqual(patches(calls).map((c) => [c.method, c.url.pathname, c.body]), [
+    ["PATCH", "/tasks/v1/lists/M1/tasks/t1", { status: "completed" }],
+    ["PATCH", "/tasks/v1/lists/M1/tasks/t2", { due: "2026-12-14T00:00:00.000Z" }],
   ]);
 });
 
 test("every Google Tasks request is a GET list read or a PATCH of status or due: no other verb or path reaches Tasks", async () => {
-  const { client, calls } = setup((c) => Response.json(c.url.pathname.endsWith("/lists") ? { items: [{ id: "L1", title: "Codesplosion Digest test" }] } : {}), "test");
+  const { client, calls } = setup(holding("t1"), "test", [{ id: "L1", title: "Codesplosion Digest test" }]);
   await client.list({ dueOnOrBefore: "2026-12-14", completedOn: "2026-12-14" });
   await client.complete("t1");
   await client.setDue("t1", "2026-12-15");
@@ -94,30 +103,30 @@ test("every Google Tasks request is a GET list read or a PATCH of status or due:
   }
 });
 
-test("test mode finds the test list by title and uses only it; a missing test list fails and never falls back to the default", async () => {
-  const found = setup((c) => Response.json(c.url.pathname.endsWith("/lists") ? { items: [{ id: "L0", title: "My Tasks" }, { id: "L1", title: "Codesplosion Digest test" }] } : {}), "test");
+test("test mode finds the test list by title and uses only it; a missing test list fails and never falls back to a real list", async () => {
+  const found = setup(holding("t1"), "test", [...MONTH, { id: "L1", title: "Codesplosion Digest test" }]);
   await found.client.complete("t1");
-  assert.ok(found.calls.every((c) => !c.url.pathname.includes("@default")));
+  assert.ok(found.calls.every((c) => !c.url.pathname.includes("M1")));
   assert.equal(found.calls.at(-1)!.url.pathname, "/tasks/v1/lists/L1/tasks/t1");
 
-  const missing = setup(() => Response.json({ items: [{ id: "L0", title: "My Tasks" }] }), "test");
+  const missing = setup(holding("t1"), "test", MONTH);
   await assert.rejects(missing.client.complete("t1"), /Codesplosion Digest test/);
   assert.equal(missing.calls.every((c) => c.method === "GET"), true);
 });
 
 test("the test list matches even when its title has stray spaces typed in Google Tasks", async () => {
-  const spaced = setup((c) => Response.json(c.url.pathname.endsWith("/lists") ? { items: [{ id: "L0", title: "My Tasks" }, { id: "L1", title: " Codesplosion Digest test " }] } : {}), "test");
+  const spaced = setup(holding("t1"), "test", [...MONTH, { id: "L1", title: " Codesplosion Digest test " }]);
   await spaced.client.complete("t1");
   assert.equal(spaced.calls.at(-1)!.url.pathname, "/tasks/v1/lists/L1/tasks/t1");
 });
 
 test("a stale access token is dropped and the call retried once; a second 401 needs sign-in", async () => {
   let first = true;
-  const retry = setup(() => (first ? ((first = false), new Response("", { status: 401 })) : Response.json({})));
+  const retry = setup((c) => (c.method === "PATCH" && first ? ((first = false), new Response("", { status: 401 })) : holding("t1")(c)));
   await retry.client.complete("t1");
   assert.equal(retry.invalidated(), 1);
   assert.deepEqual(retry.invalidatedWith, ["invented-access"]); // names the token that was rejected
-  assert.equal(retry.calls.length, 2);
+  assert.equal(patches(retry.calls).length, 2);
 
   const dead = setup(() => new Response("", { status: 401 }));
   await assert.rejects(dead.client.complete("t1"), GoogleSignInNeeded);
@@ -143,8 +152,9 @@ test("skipCompleted leaves out the completed-today query", async () => {
   const { client, calls } = setup(() => Response.json({ items: [{ id: "a", status: "needsAction", due: "2026-12-14T00:00:00.000Z" }] }));
   const query: Parameters<typeof client.list>[0] & { skipCompleted: boolean } = { ...DAY, skipCompleted: true };
   assert.deepEqual((await client.list(query)).map((t) => t.id), ["a"]);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].url.searchParams.get("showCompleted"), "false");
+  const reads = calls.filter((c) => c.url.pathname.endsWith("/tasks"));
+  assert.equal(reads.length, 1);
+  assert.equal(reads[0].url.searchParams.get("showCompleted"), "false");
 });
 
 test("the write allowlist takes only status completed, a reopen that clears completed, or a midnight-UTC due, alone in the body", () => {
@@ -169,13 +179,13 @@ test("the write allowlist takes only status completed, a reopen that clears comp
 });
 
 test('task ids of "." and ".." never reach Google, and a malformed due date is refused', async () => {
-  const { client, calls } = setup(() => Response.json({}));
+  const { client, calls } = setup(holding("t1", ".", ".."));
   for (const id of [".", ".."]) {
     await assert.rejects(client.complete(id), /Refusing/, id);
     await assert.rejects(client.setDue(id, "2026-12-15"), /Refusing/, id);
   }
   await assert.rejects(client.setDue("t1", "later"), /Refusing/);
-  assert.equal(calls.length, 0);
+  assert.equal(patches(calls).length, 0);
 });
 
 test("DIGEST_TASK_LIST set to anything but exactly test is an error; unset means live", async () => {
@@ -190,7 +200,11 @@ test("DIGEST_TASK_LIST set to anything but exactly test is an error; unset means
       else process.env.DIGEST_TASK_LIST = saved;
     }
   };
-  const build = (calls: Call[]) => createTasksClient({ token: { get: async () => "t", invalidate: () => {} }, doFetch: async (url, init) => (calls.push({ method: init?.method ?? "GET", url: new URL(url), body: null }), Response.json({})) });
+  const build = (calls: Call[]) => createTasksClient({ token: { get: async () => "t", invalidate: () => {} }, doFetch: async (url, init) => {
+    const call: Call = { method: init?.method ?? "GET", url: new URL(url), body: null };
+    calls.push(call);
+    return call.url.pathname.endsWith("/lists") ? Response.json({ items: MONTH }) : holding("t1")(call);
+  } });
   for (const bad of ["TEST", "test ", "live", "1", ""]) {
     await withEnv(bad, async () => {
       const calls: Call[] = [];
@@ -201,7 +215,7 @@ test("DIGEST_TASK_LIST set to anything but exactly test is an error; unset means
   await withEnv(undefined, async () => {
     const calls: Call[] = [];
     await build(calls).complete("t1");
-    assert.equal(calls[0].url.pathname, "/tasks/v1/lists/@default/tasks/t1");
+    assert.deepEqual(patches(calls).map((c) => c.url.pathname), ["/tasks/v1/lists/M1/tasks/t1"]);
   });
 });
 
@@ -223,4 +237,46 @@ test("a task completed at 23:30 local counts as completed on that local day, eve
     if (savedTz === undefined) delete process.env.TZ;
     else process.env.TZ = savedTz;
   }
+});
+
+const LISTS: List[] = [
+  { id: "JAN", title: "January 2027" },
+  { id: "IDEAS", title: "Blog Ideas" },
+  { id: "TEST", title: "Codesplosion Digest test" },
+  { id: "DEC", title: " december 2026 " },
+];
+const LIVE_TASKS: Record<string, { open: object[]; done: object[] }> = {
+  JAN: { open: [{ id: "j1", title: "January task", status: "needsAction" }], done: [] },
+  DEC: { open: [{ id: "d1", title: "December leftover", status: "needsAction" }], done: [{ id: "d2", title: "Shipped", status: "completed", completed: localNoon("2026-12-14", 9) }] },
+};
+const months = (c: Call) => {
+  const id = c.url.pathname.split("/")[4];
+  return Response.json(c.method === "PATCH" ? {} : { items: isOpenRead(c) ? LIVE_TASKS[id].open : LIVE_TASKS[id].done });
+};
+
+test("live reads every month list, oldest month first, and no other list", async () => {
+  const { client, calls } = setup(months, "live", LISTS);
+  assert.deepEqual((await client.list(DAY)).map((t) => [t.id, t.completedOn]), [["d1", null], ["j1", null], ["d2", "2026-12-14"]]);
+  assert.ok(calls.every((c) => !/IDEAS|TEST/.test(c.url.pathname)));
+});
+
+test("each write goes to the list that holds the task, with or without a read first", async () => {
+  const read = setup(months, "live", LISTS);
+  await read.client.list(DAY);
+  const before = read.calls.length;
+  await read.client.reopen("d2");
+  await read.client.complete("j1");
+  assert.deepEqual(read.calls.slice(before).map((c) => c.url.pathname), ["/tasks/v1/lists/DEC/tasks/d2", "/tasks/v1/lists/JAN/tasks/j1"]);
+
+  const fresh = setup(months, "live", LISTS); // after a restart
+  await fresh.client.complete("d1");
+  assert.deepEqual(patches(fresh.calls).map((c) => c.url.pathname), ["/tasks/v1/lists/DEC/tasks/d1"]);
+});
+
+test("a task in no month list is never written, and no month list at all is a plain error", async () => {
+  const { client, calls } = setup(months, "live", LISTS);
+  await assert.rejects(client.complete("elsewhere"), /isn't in your task lists/);
+  assert.equal(patches(calls).length, 0);
+  const none = setup(months, "live", [{ id: "IDEAS", title: "Blog Ideas" }, { id: "X", title: "Smarch 2027" }]);
+  await assert.rejects(none.client.list(DAY), /named for a month/);
 });

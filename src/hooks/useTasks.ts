@@ -11,6 +11,8 @@ export function useTasks(initial: TasksSection) {
   const [error, setError] = useState<string | null>(null);
   // Tasks with a write in flight. Their checkboxes stay disabled until it settles, so two writes for one task never race.
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
+  // The task checked off last, so the card can offer Undo once it has left the list.
+  const [lastDone, setLastDone] = useState<string | null>(null);
   const inFlight = useRef(new Set<string>());
 
   const setDone = (id: string, completed: boolean) =>
@@ -23,6 +25,7 @@ export function useTasks(initial: TasksSection) {
     setPending(new Set(inFlight.current));
     setError(null);
     setDone(id, done);
+    setLastDone(done ? id : null);
     const res = await postJson("/api/tasks/complete", { taskId: id, done });
     if (!res.ok) {
       setDone(id, !done);
@@ -38,5 +41,6 @@ export function useTasks(initial: TasksSection) {
     if (res.ok) setSection(res.data);
   }, []);
 
-  return { section, error, pending, toggle, refresh };
+  const undoable = section.data.find((t) => t.id === lastDone && t.completed) ?? null;
+  return { section, undoable, error, pending, toggle, refresh };
 }

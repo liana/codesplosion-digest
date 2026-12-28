@@ -43,17 +43,17 @@ export function readTasks(client: TasksClient, date: string): Promise<Read> {
 // Unfinished with a date on or before `date`: the tasks roll-forward moves. An undated task never qualifies.
 export const isUnfinished = (t: RawTask, date: string): t is RawTask & { due: string } => t.completedOn === null && t.due !== null && t.due <= date;
 
-// Unfinished tasks due today or earlier or with no due date, plus tasks completed today. Dated unfinished tasks come first
-// (oldest due first, so overdue leads), then undated ones, then tasks completed today.
+// Unfinished tasks due today or earlier or with no due date. Dated ones come first (oldest due first, so overdue leads),
+// then undated ones. Completed tasks show only in Shutdown's what shipped (decided Dec 28).
 // A missing or revoked token becomes a section failure; the other sections still load.
 export async function getTasksSection(_db: Db, now: Date, client: TasksClient = getTasksClient()): Promise<Section<"tasks">> {
   const date = dayKey(now);
   const { raw, failure } = await readTasks(client, date);
   const open = raw.filter((t) => t.completedOn === null && (t.due === null || t.due <= date));
   const dated = open.filter((t) => t.due !== null).sort((a, b) => (a.due! < b.due! ? -1 : a.due! > b.due! ? 1 : 0));
-  const ordered = [...dated, ...open.filter((t) => t.due === null), ...raw.filter((t) => t.completedOn === date)];
+  const ordered = [...dated, ...open.filter((t) => t.due === null)];
   return {
-    data: ordered.map((t) => ({ id: t.id, title: t.title, due: t.due, completed: t.completedOn !== null })),
+    data: ordered.map((t) => ({ id: t.id, title: t.title, due: t.due, completed: false })),
     status: { scope: "TASKS", refreshedAt: failure ? null : now.toISOString(), failures: failure ? [failure] : [] },
   };
 }

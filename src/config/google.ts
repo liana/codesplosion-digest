@@ -34,10 +34,10 @@ export const GOOGLE_API = {
 // account even when the work account is signed in first.
 export const GMAIL_WEB = "https://mail.google.com/mail/";
 
-// Real tasks live in the work account's default list (decided Dec 13). Live smoke tests set
-// DIGEST_TASK_LIST=test and use the test list, found by title, so real tasks never move during testing.
+// Real tasks live in the work account's month lists, titled like "January 2027" (decided Dec 28); every other list is left alone.
+// Live smoke tests set DIGEST_TASK_LIST=test and use the test list, found by title, so real tasks never move during testing.
 export const TASK_LISTS = {
-  live: { id: "@default" },
+  months: ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"],
   test: { title: "Codesplosion Digest test" },
   envVar: "DIGEST_TASK_LIST",
 } as const;

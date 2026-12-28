@@ -21,7 +21,7 @@ export function SideColumn({ date, priority, tasks, onToggleTask, pulse }: Props
   return (
     <aside className="side" aria-label="All day">
       <PriorityCard priority={priority.section} error={priority.error} onSave={priority.save} />
-      <TasksCard tasks={tasks.section} today={date} error={tasks.error} pending={tasks.pending} onToggle={onToggleTask} />
+      <TasksCard tasks={tasks.section} undoable={tasks.undoable} today={date} error={tasks.error} pending={tasks.pending} onToggle={onToggleTask} />
       <PulseCard pulse={pulse} />
     </aside>
   );
