@@ -1,5 +1,4 @@
 // The Today page data. Each section comes from its own service, so wave streams never edit this file.
-// Sections not yet live still return invented fixture data from their service stub.
 import type { Db } from "../lib/db.ts";
 import type { TodayView } from "../contracts/views.ts";
 import { dayKey } from "../lib/dates.ts";

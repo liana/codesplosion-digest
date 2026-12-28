@@ -23,7 +23,6 @@ export function SideColumn({ date, priority, tasks, onToggleTask, pulse }: Props
       <PriorityCard priority={priority.section} error={priority.error} onSave={priority.save} />
       <TasksCard tasks={tasks.section} today={date} error={tasks.error} pending={tasks.pending} onToggle={onToggleTask} />
       <PulseCard pulse={pulse} />
-      <span className="fixture sample">Sample data, invented</span>
     </aside>
   );
 }
