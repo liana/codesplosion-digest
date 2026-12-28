@@ -69,7 +69,7 @@ Each goal answers one part of the problem stated in Module A.
 |---|---|
 | Walk into every meeting prepared | Each meeting's dossier is ready after the morning refresh, and the consultant reads it in the minutes before the call |
 | Keep commitments from earlier conversations | The dossier brief recalls what was said in the last email and notes |
-| End the day cleanly | Shutdown fits on one screen: what shipped is recorded, unfinished tasks move in one click, and tomorrow's priority is set |
+| End the day cleanly | Shutdown fits on one screen: what shipped is recorded, and tomorrow's priority is set |
 | Start each day on one priority | The morning opens on the priority chosen the night before |
 | See AI spend before it overruns | Weekly AI spend and the largest coding sessions show on the Today page |
 | Stay current in each client's industry | AI, healthcare and home design news each read on their own page, and each item links to its original |
@@ -124,7 +124,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 | Requirement | Rationale | Stage |
 |---|---|---|
 | The user shall see today's tasks, including overdue and undated ones, and check one off, which marks it complete in the task list | The day's work is tracked in one place | 2 |
-| The user shall see only unfinished tasks, from every task list named for a month and year | Finished work leaves the list and shows in what shipped | 2 |
+| The user shall see only unfinished tasks, from every task list named for a month and year | Finished work leaves the list and stays in the task list it came from | 2 |
 | The user shall undo a task checked off by mistake, which marks it not done in the task list | A mis-click is undone where it happened | 2 |
 | The user shall see today's tasks in the all-day column beside the meetings | Tasks last all day, so they stay in view | 2 |
 
@@ -141,8 +141,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 
 | Requirement | Rationale | Stage |
 |---|---|---|
-| The user shall see what shipped today, from completed tasks and code commits, and add a line of their own | The day leaves a record | 2 |
-| The user shall move every unfinished task to the next business day in one click | Roll-forward replaces moving tasks one at a time | 2 |
+| The user shall record what shipped today as a short summary, with no list of tasks or commits beside it | The day leaves a record without repeating the task list | 2 |
 | The user shall type tomorrow's priority, or edit and accept a drafted one that cites a real task or meeting | Tomorrow starts decided, on real work | 2, draft 3b |
 | The user shall see shutdown open at 4:30 PM and shut down early at any time | The day ends on schedule or sooner | 2 |
 

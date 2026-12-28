@@ -1,4 +1,4 @@
-// Slice 2 owns this file: checking off a task, roll-forward, the shipped note, early shutdown and the priority, against the stubbed Google Tasks.
+// Slice 2 owns this file: checking off a task, the shipped note, early shutdown and the priority, against the stubbed Google Tasks.
 import assert from "node:assert/strict";
 import type { Page } from "playwright";
 import { nextBusinessDay, weekdayName } from "../../src/lib/dates.ts";
@@ -68,11 +68,11 @@ export async function tasks(ctx: SmokeContext) {
   await context.close();
 
   ({ page, context } = await ctx.open(ctx.at(16, 31)));
-  ctx.step("shutdown lists what shipped and keeps the shipped note");
+  ctx.step("shutdown shows only the shipped note, and keeps it");
   await page.getByText("What shipped today").waitFor();
   const shipped = page.locator(".shipped");
-  await shipped.getByText("Draft the sprint demo outline").waitFor();
-  await shipped.getByText("Reply about the data export").waitFor();
+  assert.equal(await shipped.locator("li").count(), 0); // finished tasks and commits are not repeated here
+  assert.equal(await page.locator("#shut").getByText("Unfinished").count(), 0);
   await page.getByRole("button", { name: "Add a line" }).click();
   await page.getByLabel("What shipped").fill("Wrapped the demo outline");
   await page.getByRole("button", { name: "Cancel" }).click();
@@ -86,18 +86,6 @@ export async function tasks(ctx: SmokeContext) {
   await page.locator(".shipped .note", { hasText: "Wrapped the demo outline" }).waitFor();
   ctx.ok();
 
-  ctx.step(`roll-forward moves the 3 dated tasks to ${next} and leaves the undated one`);
-  await page.getByRole("button", { name: `Move 3 dated tasks to ${next}` }).click();
-  await page.getByText(/Dated tasks moved to/).waitFor();
-  await count(page).filter({ hasText: "1 open" }).waitFor();
-  await page.getByText("Someday shelf project").waitFor(); // the undated task stays, unmoved
-  assert.equal(await page.locator('[data-task="s-send"]').count(), 0); // the draft below also names this task
-  await page.reload();
-  await page.getByText("What shipped today").waitFor();
-  await page.getByText(/Dated tasks moved to/).waitFor();
-  assert.equal(await page.locator('[data-task="s-send"]').count(), 0); // the draft below also names this task
-  ctx.ok();
-
   // Shutting down is recorded before tomorrow's priority is looked at: the draft is made only at shutdown, and the stub
   // server's own clock is not 4:30, so the recorded shutdown is what opens it.
   const early = await ctx.open(ctx.at(10, 15));
@@ -108,7 +96,7 @@ export async function tasks(ctx: SmokeContext) {
   await early.page.getByRole("button", { name: "Shut down for today" }).click();
   await early.page.getByText(/^Shut down at \d+:\d\d\.$/).waitFor();
   await early.page.reload();
-  await early.page.getByText(/Shut down at \d+:\d\d · /).waitFor();
+  await early.page.getByText(/^Shut down at \d+:\d\d$/).waitFor();
   ctx.ok();
   await early.context.close();
 

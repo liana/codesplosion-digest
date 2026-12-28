@@ -26,7 +26,7 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 | Item | State | Contents |
 |---|---|---|
 | Dossier | Every dossier is open on load or refresh. Each one collapses to a one-line summary when its meeting ends, and any of them can be opened or collapsed by hand | Title, company, stage, a "Notes in Notion" link to the company page, attendees, the brief as a plain summary, email threads (each opens in Gmail), the company's website description and news (each opens at its publisher) |
-| Shutdown | One line until 4:30 PM, then open; "Shut down now" any time | What shipped, one-click roll-forward, tomorrow's priority |
+| Shutdown | One line until 4:30 PM, then open; "Shut down now" any time | What shipped, tomorrow's priority |
 
 **Dossier facts** (all collected by code):
 - Attendees from the calendar event.
@@ -40,8 +40,8 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 **Dossier brief:** a short "what you need to know" summary of 2 to 4 statements drawn only from that meeting's collected facts, shown as one plain paragraph. Every statement still passes the quote check, but quotes and source links are not displayed (decided Dec 13). See AI below.
 
 **Shutdown:**
-- What shipped: today's completed Google Tasks and today's GitHub commits, plus a line Liana can add (280 characters).
-- Roll-forward: one click moves every unfinished task's due date to the next business day.
+- What shipped: a short summary Liana writes (280 characters). Completed tasks and commits are not listed (decided Dec 28); they are still read, to draft tomorrow's priority.
+- Roll-forward: removed from the page (decided Dec 28). Undated tasks stay on the list, and an unfinished dated task shows as overdue the next day. The service and route remain, unused.
 - Tomorrow's priority: drafted by AI, editable in place, and saved only in the app's database for the next business day. It shows at the top of the next morning's all-day column.
 
 ### Newsletter pages
@@ -160,7 +160,7 @@ Models change often, so nothing in the app names a model except one tier map.
 4. **Schema, contracts (Zod), AI output schemas, README (done Dec 13):** `prisma/schema.prisma`, `src/contracts/`, `README.md`.
 5. **Slices**, each approved up front and built end to end. After slice 1 they run in two waves (decided Dec 13): the contracts already cover every slice, and only part of the work waits on Google.
    1. **Shell and context banner (done Dec 13):** nav, the itinerary on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
-   2. **Google Tasks and Shutdown (wave 1):** the smallest end-to-end test of the Google tokens, including both writes. The app reads the refresh tokens that `npm run check:google` saves and serves no sign-in route; a missing or revoked token shows the command to run (decided Dec 13). Tasks come from every list in the work account titled with a month and year, such as "January 2027"; other lists are ignored (decided Dec 28). Today shows every unfinished task that is undated or due today or earlier, with dated tasks first. Tasks completed today show only in What shipped (decided Dec 28). Roll-forward moves only the dated ones due on or before today, since an undated task has no date to move (decided Dec 13; undated tasks added the same day because Liana rarely dates tasks). The priority field starts empty to type until 3b.
+   2. **Google Tasks and Shutdown (wave 1):** the smallest end-to-end test of the Google tokens, including both writes. The app reads the refresh tokens that `npm run check:google` saves and serves no sign-in route; a missing or revoked token shows the command to run (decided Dec 13). Tasks come from every list in the work account titled with a month and year, such as "January 2027"; other lists are ignored (decided Dec 28). Today shows every unfinished task that is undated or due today or earlier, with dated tasks first. Tasks completed today leave the card and are not listed elsewhere (decided Dec 28). Roll-forward moves only the dated ones due on or before today, since an undated task has no date to move (decided Dec 13; undated tasks added the same day because Liana rarely dates tasks). The priority field starts empty to type until 3b.
    3. **Dossiers,** split in two:
       - **3a (wave 1):** the AI gateway, budget, both prompts and their eval sets on invented fixtures, and the Notion reads (companies, stage, subject pages, domain matching). Nothing new on screen.
       - **3b (wave 2, after slice 2):** dossiers wired to Calendar and Gmail threads, the brief live, and the shutdown priority draft.
@@ -214,7 +214,7 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 
 ## Verification
 - **Unit tests:** mood back-fill and edit, roll-forward across a weekend, itinerary states by time of day (banner collapse, dossiers collapsing when their meetings end, shutdown opening), company matching (name match and override file), the quote check, the priority ID check, budget refusal, the secret check.
-- **`npm run smoke`, invented data:** both check-ins, editing a past day, the mood heatmap, a fixture meeting producing a dossier with a brief whose statements all pass the quote check, roll-forward moving Friday's task to Monday, early shutdown. Repeatable and safe to keep in the repo.
+- **`npm run smoke`, invented data:** both check-ins, editing a past day, the mood heatmap, a fixture meeting producing a dossier with a brief whose statements all pass the quote check, early shutdown. Repeatable and safe to keep in the repo.
 - **`npm run smoke:live`, Liana's real accounts, from slice 2:** uses `private/`, results never committed, part of each integration gate. Confirms the real Calendar, Gmail, Notion, Anthropic and GitHub return what the code expects. Roll-forward runs against a separate "Codesplosion Digest test" task list, so real tasks never move during testing.
 - **`npm run eval`** for both AI tasks.
 - **Context tracking:** token totals from fixture session logs, with message content never read.

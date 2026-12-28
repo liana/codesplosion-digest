@@ -14,7 +14,6 @@ type Props = {
   forcedShutdown: boolean;
   onToggle: (id: string, open: boolean | null) => void; // null: back to the clock's choice
   onShutNow: () => void;
-  onRollForward: () => void;
 };
 
 function NowLine({ now }: { now: Date }) {
@@ -22,7 +21,7 @@ function NowLine({ now }: { now: Date }) {
 }
 
 // Things with a clock time, in order. The now line sits before the first stop that starts later.
-export function Rail({ dossiers, shutdown, now, manual, forcedShutdown, onToggle, onShutNow, onRollForward }: Props) {
+export function Rail({ dossiers, shutdown, now, manual, forcedShutdown, onToggle, onShutNow }: Props) {
   const sorted = [...dossiers].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const nowMin = minutesNow(now);
   const startMin = (iso: string) => minutesNow(new Date(iso));
@@ -48,7 +47,7 @@ export function Rail({ dossiers, shutdown, now, manual, forcedShutdown, onToggle
   nodes.push(
     <section key="shutdown" className="stop shutdown sd" id="shut">
       <div className="time">{hhmmText(TODAY.shutdownAt)}<small>shutdown</small></div>
-      <Shutdown shutdown={shutdown} open={forcedShutdown || shutdownOpen(now)} onShutNow={onShutNow} onRollForward={onRollForward} />
+      <Shutdown shutdown={shutdown} open={forcedShutdown || shutdownOpen(now)} onShutNow={onShutNow} />
     </section>,
   );
   if (!placed) nodes.push(<NowLine key="now" now={now} />);

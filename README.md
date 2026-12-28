@@ -8,7 +8,7 @@ A solo consultant handles sales, delivery and operations alone. Preparing for on
 
 ## What it does
 
-The Today page opens on a context banner with weather, a quote, a horoscope and morning and evening mood check-ins over a mood history. Below it, the day runs as an itinerary. Meeting dossiers sit at their start times and collapse as each meeting ends, and a Shutdown card that records what shipped, rolls unfinished tasks to the next business day in one click and sets tomorrow's priority. An all-day column beside them holds the priority chosen the night before, today's tasks with checkboxes, and a Pulse card for AI spend, coding-session size and code activity. Three newsletter pages, AI, Healthcare and Home & Design, show items as their publishers wrote them, each linked to the original.
+The Today page opens on a context banner with weather, a quote, a horoscope and morning and evening mood check-ins over a mood history. Below it, the day runs as an itinerary. Meeting dossiers sit at their start times and collapse as each meeting ends, and a Shutdown card that records what shipped and sets tomorrow's priority. An all-day column beside them holds the priority chosen the night before, today's tasks with checkboxes, and a Pulse card for AI spend, coding-session size and code activity. Three newsletter pages, AI, Healthcare and Home & Design, show items as their publishers wrote them, each linked to the original.
 
 A dossier is the one-screen preparation for a meeting. It shows the attendees, their last 5 email threads, the company's stage (prospect or contract), its website's own description, its recent news and the unchecked action items from its notes, grouped by subject page.
 
