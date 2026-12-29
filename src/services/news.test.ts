@@ -44,11 +44,14 @@ function stub(handlers: Record<string, () => Response>) {
   return hits;
 }
 
+const emptyFeed = () => new Response('<?xml version="1.0"?><rss version="2.0"><channel><title>T</title></channel></rss>', { status: 200 });
 const aiFeeds = {
   "simonwillison.net": xml("atom.xml"),
   "zapier.com": xml("categories.xml"),
   "claude.com": xml("rss-mixed.xml"),
   "www.paulmduvall.com": () => new Response("down", { status: 503 }),
+  "martinfowler.com": emptyFeed,
+  "hamel.dev": emptyFeed,
 };
 
 test("a refresh fetches each feed once, stores items by url, and a second refresh adds no duplicates", async () => {
@@ -56,7 +59,7 @@ test("a refresh fetches each feed once, stores items by url, and a second refres
   try {
     const hits = stub(aiFeeds);
     const page = await refreshNews(db, "AI", NOW);
-    assert.deepEqual(hits, { "simonwillison.net": 1, "zapier.com": 1, "claude.com": 1, "www.paulmduvall.com": 1 });
+    assert.deepEqual(hits, { "simonwillison.net": 1, "zapier.com": 1, "claude.com": 1, "www.paulmduvall.com": 1, "martinfowler.com": 1, "hamel.dev": 1 });
     const stored = await db.newsItem.count();
     assert.equal(stored, 2 + 1 + 6); // atom 2, Zapier's AI story 1, mixed feed 6 (the javascript: link is dropped)
     await refreshNews(db, "AI", NOW);
@@ -150,7 +153,7 @@ test("a source with no item in staleDays, or never, is flagged on its page", asy
     stub(aiFeeds);
     await refreshNews(db, "AI", NOW);
     const fresh = await getNewsPage(db, "AI", NOW);
-    assert.deepEqual(fresh.staleSources.map((s) => s.sourceId), ["ai-inbox", "paul-duvall"]); // an empty mailbox and a 503: never published anything
+    assert.deepEqual(fresh.staleSources.map((s) => s.sourceId), ["ai-inbox", "paul-duvall", "martin-fowler", "hamel-husain"]); // an empty mailbox, a 503 and two empty feeds: never published anything
     assert.equal(fresh.staleSources[1].lastPublishedAt, null);
     const month = await getNewsPage(db, "AI", new Date(NOW.getTime() + (NEWS.staleDays + 2) * DAY));
     const quiet = month.staleSources.find((s) => s.sourceId === "simon-willison");
@@ -188,7 +191,7 @@ const feed = (items: { title: string; url?: string; date?: string }[]) =>
     .join("")}</channel></rss>`;
 const ok = (body: string) => () => new Response(body, { status: 200 });
 const down = () => new Response("down", { status: 503 });
-const quietAi = { "simonwillison.net": down, "zapier.com": down, "claude.com": down, "www.paulmduvall.com": down };
+const quietAi = { "simonwillison.net": down, "zapier.com": down, "claude.com": down, "www.paulmduvall.com": down, "martinfowler.com": down, "hamel.dev": down };
 
 test("a feed larger than NEWS.maxFeedBytes fails that source by name while the others continue", async () => {
   const { db, cleanup } = await tempDb();

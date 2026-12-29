@@ -56,6 +56,8 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
   - Zapier: `https://zapier.com/blog/feeds/latest/` (AI stories only)
   - Claude Blog: `https://claude.com/blog/rss.xml`
   - Paul Duvall: `https://www.paulmduvall.com/feed`
+  - Martin Fowler: `https://martinfowler.com/feed.atom` (added Dec 29; the whole site, including Birgitta Böckeler's articles)
+  - Hamel Husain: `https://hamel.dev/index.xml` (added Dec 29)
 - **Healthcare sources:** the newsletters under the Newsletters/Healthcare News and Newsletters/Healthcare News/OOP Gmail labels (added Dec 11), plus these feeds. A newsletter that has a feed is read from the feed only, so it never appears twice; Health Tech Nerds arrives both ways.
   - STAT Health Tech: `https://www.statnews.com/category/health-tech/feed/`
   - TechCrunch Biotech & Health: `https://techcrunch.com/category/biotech-health/feed/`

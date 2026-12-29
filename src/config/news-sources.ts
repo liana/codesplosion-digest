@@ -13,6 +13,8 @@ export const NEWS_SOURCES: readonly NewsSource[] = [
   { id: "zapier", name: "Zapier", lane: "AI", access: "FEED", url: "https://zapier.com/blog/feeds/latest/", onlyCategories: ["AI"], onlyTitleWords: ["AI", "ChatGPT", "Claude", "GPT", "LLM", "agent", "agents"] }, // AI stories only: its feed carries no categories (Dec 13), so title words match too
   { id: "claude-blog", name: "Claude Blog", lane: "AI", access: "FEED", url: "https://claude.com/blog/rss.xml" },
   { id: "paul-duvall", name: "Paul Duvall", lane: "AI", access: "FEED", url: "https://www.paulmduvall.com/feed" },
+  { id: "martin-fowler", name: "Martin Fowler", lane: "AI", access: "FEED", url: "https://martinfowler.com/feed.atom" },
+  { id: "hamel-husain", name: "Hamel Husain", lane: "AI", access: "FEED", url: "https://hamel.dev/index.xml" },
   // Healthcare. A newsletter with a feed is read from the feed only, so it never appears twice.
   { id: "healthcare-inbox", name: "Healthcare newsletters", lane: "HEALTHCARE", access: "INBOX", label: GMAIL_LABELS.healthcareNews, skipFrom: ["Health Tech Nerds"] }, // also arrives by feed; read from the feed only. Matched on the From display name
   { id: "healthcare-oop-inbox", name: "Healthcare newsletters (OOP)", lane: "HEALTHCARE", access: "INBOX", label: GMAIL_LABELS.healthcareOop },

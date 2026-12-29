@@ -29,6 +29,8 @@ export const hosts = {
     ]),
   "claude.com": () => rss([{ title: "Invented product post with no summary", link: "https://lab.example/no-summary", date: daysAgo(3) }]),
   "www.paulmduvall.com": () => rss([{ title: "Invented old essay on build pipelines", link: "https://essays.example/pipelines", summary: "<p>An essay from long ago.</p>", date: daysAgo(45) }]),
+  "martinfowler.com": () => atom([{ title: "Invented article on checking agent work", link: "https://patterns.example/checking", date: daysAgo(4), summary: "&lt;p&gt;Invented article on rules and checks for agents.&lt;/p&gt;" }]),
+  "hamel.dev": () => rss([{ title: "Invented post on error analysis", link: "https://evals.example/errors", summary: "<p>Invented post on reading failures first.</p>", date: daysAgo(5) }]),
   // Healthcare
   "www.statnews.com": () =>
     rss([
