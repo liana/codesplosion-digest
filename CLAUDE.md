@@ -7,7 +7,7 @@ Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec
 
 ## Where things live
 - `docs/build-plan.md`: the approved plan, decisions and execution sequence. Read it before changing anything.
-- Coding conventions: ai-governance `core-standards/coding-conventions.md` (layered architecture, data over code, KISS, testing rules, Code Review Checklist). Approved deviation: Sproutworks CSS tokens instead of Tailwind.
+- Coding conventions: ai-governance `core-standards/coding-conventions.md` (short core rules) and `core-standards/coding-standards.md` (layered architecture, data separate from presentation, testing rules, Code Review Checklist). Approved deviation: Sproutworks CSS tokens instead of Tailwind.
 - `docs/PRD.md`: product requirements, Modules A to D, locked. Requirements carry their slice in the Stage column.
 - `docs/tech-stack.md`: pinned packages and why, what was deliberately left out, the `src/` tree with lane ownership. No install outside it without the user's approval.
 - `docs/ai-guidelines.md`: the two AI tasks, verification gates, error contract, budget (resets Monday), evals.
