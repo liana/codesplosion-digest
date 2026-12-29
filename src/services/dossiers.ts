@@ -79,7 +79,7 @@ export type DossierDeps = {
 
 const isResource = (email: string) => email.toLowerCase().endsWith("@resource.calendar.google.com");
 
-// The other attendees of a timed meeting Liana hasn't declined, or null when the event gets no dossier.
+// The other attendees of a timed meeting the user hasn't declined, or null when the event gets no dossier.
 export function otherAttendees(event: RawEvent): z.infer<typeof Attendee>[] | null {
   if (event.allDay) return null;
   if (event.attendees.some((a) => a.self && a.response === "declined")) return null;

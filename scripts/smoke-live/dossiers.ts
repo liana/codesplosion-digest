@@ -1,4 +1,4 @@
-// Slice 3b: the real work-account Calendar, one Gmail thread search, and the Notion response shapes. No AI call.
+// Slice 3b: both real calendars, one Gmail thread search, and the Notion response shapes. No AI call.
 // Prints counts and shapes only, never a title, address, subject or note text.
 import { dayKey } from "../../src/lib/dates.ts";
 import { googleMessage } from "../../src/lib/google/errors.ts";

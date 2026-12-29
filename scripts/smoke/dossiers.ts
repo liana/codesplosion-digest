@@ -1,5 +1,6 @@
 // Slice 3b: live dossiers and the shutdown priority draft, on stubbed Calendar, Gmail, Notion, company sites and Anthropic.
-// The stub calendar holds eight events today; only the three timed meetings with another attendee become dossiers.
+// The stub work calendar holds eight events today and the personal one three; only the four timed meetings with another attendee
+// become dossiers, and the one on both calendars shows once.
 import assert from "node:assert/strict";
 import type { Locator, Page } from "playwright";
 import type { SmokeContext } from "./context.ts";
@@ -15,7 +16,8 @@ export async function dossiers(ctx: SmokeContext) {
   await northwind.waitFor();
   await dossier(page, "evt-coffee").waitFor();
   await dossier(page, "evt-larkspur").waitFor();
-  for (const id of ["evt-focus", "evt-declined", "evt-room", "evt-cancelled", "evt-allday", "evt-marlow"]) assert.equal(await dossier(page, id).count(), 0, id);
+  await dossier(page, "evt-neighbor").waitFor(); // from the personal calendar
+  for (const id of ["evt-focus", "evt-declined", "evt-room", "evt-cancelled", "evt-allday", "evt-marlow", "evt-dentist", "evt-northwind-copy"]) assert.equal(await dossier(page, id).count(), 0, id);
   ctx.ok();
 
   ctx.step("a meeting shows its attendees, threads that open Gmail, company with stage and Notion link, website, news and a brief");

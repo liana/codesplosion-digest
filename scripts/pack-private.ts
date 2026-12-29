@@ -3,7 +3,7 @@
 //   private/                   secrets, personal data and the handoff
 //   claude-home/...            the two machine-wide Claude Code scripts, to copy into ~/.claude by hand
 // Unpacking it in the new clone's root restores private/ in place. The database is left out: the new machine starts fresh
-// with migrate deploy and import:mood (Liana's choice, Dec 13, before real use began).
+// with migrate deploy and import:mood (the user's choice, Dec 13, before real use began).
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";

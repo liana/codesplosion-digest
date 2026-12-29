@@ -18,7 +18,7 @@ const DAY = "2026-12-14";
 const me: RawAttendee = { email: "me@owner.example", name: null, self: true, response: "accepted" };
 const guest = (email: string, name: string | null = null, response: RawAttendee["response"] = "accepted"): RawAttendee => ({ email, name, self: false, response });
 const event = (id: string, attendees: RawAttendee[], extra: Partial<RawEvent> = {}): RawEvent => ({
-  id, title: `Meeting ${id}`, startsAt: "2026-12-14T11:00:00-05:00", endsAt: "2026-12-14T11:30:00-05:00", allDay: false, attendees, ...extra,
+  id, uid: id, title: `Meeting ${id}`, startsAt: "2026-12-14T11:00:00-05:00", endsAt: "2026-12-14T11:30:00-05:00", allDay: false, attendees, ...extra,
 });
 const thread = (id: string, days: number, subject = `Subject ${id}`): RawThread => ({ threadId: id, subject, date: new Date(Date.UTC(2026, 11, 14) - days * 86_400_000).toISOString(), openingLine: `Opening ${id}`, url: `https://mail.example/${id}` });
 
@@ -84,7 +84,7 @@ const BRIEF_OK = {
   ],
 };
 
-test("only timed meetings Liana hasn't declined, with another attendee who isn't a room, get a dossier", () => {
+test("only timed meetings the user hasn't declined, with another attendee who isn't a room, get a dossier", () => {
   assert.deepEqual(otherAttendees(event("a", [me, guest("pat@acmehealth.example", "Pat")])), [{ name: "Pat", email: "pat@acmehealth.example" }]);
   assert.equal(otherAttendees(event("allday", [me, guest("pat@acmehealth.example")], { allDay: true })), null);
   assert.equal(otherAttendees(event("solo", [])), null);
@@ -92,7 +92,7 @@ test("only timed meetings Liana hasn't declined, with another attendee who isn't
   assert.equal(otherAttendees(event("declined", [{ ...me, response: "declined" }, guest("pat@acmehealth.example")])), null);
   assert.equal(otherAttendees(event("room", [me, guest("room@resource.calendar.google.com")])), null);
   assert.deepEqual(otherAttendees(event("dupes", [me, guest("Pat@acmehealth.example"), guest("pat@acmehealth.example"), guest("not an address")]))?.map((a) => a.email), ["Pat@acmehealth.example"]);
-  assert.equal(otherAttendees(event("they-declined", [me, guest("pat@acmehealth.example", null, "declined")]))?.length, 1); // only Liana's own decline matters
+  assert.equal(otherAttendees(event("they-declined", [me, guest("pat@acmehealth.example", null, "declined")]))?.length, 1); // only the user's own decline matters
 });
 
 test("the section lists each meeting's other attendees, thread, company with stage and link, website and news, and a pending brief", async () => {

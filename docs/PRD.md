@@ -111,7 +111,7 @@ Requirements are grouped by the screen or section they belong to. Each row says 
 
 | Requirement | Rationale | Stage |
 |---|---|---|
-| The user shall see a dossier for each of today's meetings with at least one other attendee, and calendar entries with no other attendee stay out of the section | A meeting is a conversation with someone, and every one gets prepared | 3b |
+| The user shall see a dossier for each of today's meetings on either calendar with at least one other attendee. A meeting on both calendars appears once, and calendar entries with no other attendee stay out of the section | A meeting is a conversation with someone, and every one gets prepared | 3b |
 | The user shall see each meeting's attendees and their last 5 email threads by subject, date and opening line, each linked | Recent history with each person is on one screen | 3b |
 | The user shall see the attendees' company, whether it is a prospect or a contract, its website's own description, its recent news and a link to its notes page | The consultant knows where the relationship stands and can open the notes in one click | 3b |
 | The user shall see a brief of 2 to 4 statements that summarizes the meeting's facts | A quick read before the call; the email and notes are one click away | 3b |

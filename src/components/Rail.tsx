@@ -22,7 +22,7 @@ function NowLine({ now }: { now: Date }) {
 
 // Things with a clock time, in order. The now line sits before the first stop that starts later.
 export function Rail({ dossiers, shutdown, now, manual, forcedShutdown, onToggle, onShutNow }: Props) {
-  const sorted = [...dossiers].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const sorted = [...dossiers].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   const nowMin = minutesNow(now);
   const startMin = (iso: string) => minutesNow(new Date(iso));
   const firstNext = sorted.findIndex((d) => !dossierPast(d.endsAt, now));

@@ -3,11 +3,11 @@
 Approved Dec 10, 2026. Each later decision is dated where it's recorded.
 
 ## Context
-Codesplosion LLC is Liana's AI product engineering consultancy. Codesplosion Digest is a local, single-user app that runs her day. It opens each morning on personal context, then works through a stack of work modules in the order of the day: meeting dossiers, today's tasks and account pace, and it closes the day with a shutdown card. Three newsletter pages, AI, Healthcare and Home & Design, keep her current.
+Codesplosion LLC is an AI product engineering consultancy. Codesplosion Digest is a local, single-user app that runs the user's day. It opens each morning on personal context, then works through a stack of work modules in the order of the day: meeting dossiers, today's tasks and account pace, and it closes the day with a shutdown card. Three newsletter pages, AI, Healthcare and Home & Design, keep them current.
 
-The app stands alone. It copies patterns from Sproutworks and daily-digest and imports nothing from either at runtime. It follows Liana's phased build process and coding conventions (ai-governance `core-standards/coding-conventions.md`), with KISS as the tiebreaker.
+The app stands alone. It copies patterns from Sproutworks and daily-digest and imports nothing from either at runtime. It follows the user's phased build process and coding conventions (ai-governance `core-standards/coding-conventions.md`), with KISS as the tiebreaker.
 
-**Accounts and secrets.** Every account is Liana's own: Google (two accounts on one OAuth client: the work account, info@codesplosion.com, grants Calendar and Tasks; Liana's personal Gmail grants Gmail read, and the app reads only its 0.Codesplosion label and the sub-labels under it, plus the Newsletters/AI News, Newsletters/Healthcare News and Newsletters/Healthcare News/OOP labels), Notion (the "Codesplosion" connection, read-only and scoped to the Codesplosion page), GitHub (liana) and the Anthropic API. All secrets live in `private/secrets.env`, gitignored and entered through a hidden prompt, never through chat. `private/` also holds the company-domain overrides, the mood export and the session handoff. `npm run pack:private` bundles it into one archive that Liana moves between machines by hand. Everything else is pushed to the private repo `liana/codesplosion-digest`. No repo file names her employer or where the app was developed.
+**Accounts and secrets.** Every account is the user's own: Google (two accounts on one OAuth client: the work account grants Calendar and Tasks; the personal Gmail account grants Calendar read and Gmail read, and the app reads only its 0.Codesplosion label and the sub-labels under it, plus the Newsletters/AI News, Newsletters/Healthcare News and Newsletters/Healthcare News/OOP labels), Notion (the "Codesplosion" connection, read-only and scoped to the Codesplosion page), GitHub and the Anthropic API. All secrets live in `private/secrets.env`, gitignored and entered through a hidden prompt, never through chat. `private/` also holds the company-domain overrides, the mood export and the session handoff. `npm run pack:private` bundles it into one archive that the user moves between machines by hand. Everything else is pushed to GitHub. No repo file gives the user's name, email address or employer, or where the app was developed; the two AI prompts still use the user's first name.
 
 ## Pages
 Top nav: **Today | AI | Healthcare | Home & Design**.
@@ -19,7 +19,7 @@ Top nav: **Today | AI | Healthcare | Home & Design**.
 ### Today: a day itinerary in two columns (decided Dec 13, replacing the accordion stack)
 The design was worked through in mockups and locked Dec 13; the lane briefs carry the final mockup.
 
-- **Context banner:** collapses to a one-line strip. A page opened before the morning check-in, or after 4:30 PM before the evening one, shows it open. While the page is open, only Liana collapses it: a check-in never does. It opens on its own at 4:30 PM for the evening check-in (decided Dec 13).
+- **Context banner:** collapses to a one-line strip. A page opened before the morning check-in, or after 4:30 PM before the evening one, shows it open. While the page is open, only the user collapses it: a check-in never does. It opens on its own at 4:30 PM for the evening check-in (decided Dec 13).
 - **Main rail:** the things with a clock time, in order. Each meeting's dossier sits at its start time and Shutdown at 4:30 PM, with a "now" line that moves once a minute.
 - **All-day column:** Top priority (last night's choice, editable), Today's Google Tasks with completion checkboxes, and Pulse as one compact card (Anthropic usage and cost, Claude Code context use, recent GitHub activity). On narrow screens it stacks above the rail.
 
@@ -35,12 +35,12 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 - Company website: the homepage's own description.
 - Recent news: one news search feed on the company name (Google News search feeds, decided Dec 13). A company with no news shows none.
 - Stage: **Prospect** or **Contract**, from the company page's parent in Notion.
-- Notes: the company's subject pages feed the brief only. Open items are no longer listed, because Liana's follow-ups already live in Google Tasks (decided Dec 13).
+- Notes: the company's subject pages feed the brief only. Open items are no longer listed, because the user's follow-ups already live in Google Tasks (decided Dec 13).
 
 **Dossier brief:** a short "what you need to know" summary of 2 to 4 statements drawn only from that meeting's collected facts, shown as one plain paragraph. Every statement still passes the quote check, but quotes and source links are not displayed (decided Dec 13). See AI below.
 
 **Shutdown:**
-- What shipped: a short summary Liana writes (280 characters). Completed tasks and commits are not listed (decided Dec 28); they are still read, to draft tomorrow's priority.
+- What shipped: a short summary the user writes (280 characters). Completed tasks and commits are not listed (decided Dec 28); they are still read, to draft tomorrow's priority.
 - Roll-forward: removed from the page (decided Dec 28). Undated tasks stay on the list, and an unfinished dated task shows as overdue the next day. The service and route remain, unused.
 - Tomorrow's priority: drafted by AI, editable in place, and saved only in the app's database for the next business day. It shows at the top of the next morning's all-day column.
 
@@ -49,8 +49,8 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 - **Healthcare:** healthcare, including healthcare AI and the TechCrunch biotech and health feed.
 - **Home & Design (added Dec 10):** interior design business operations, spatial and AI visualization tech, and trade procurement and e-commerce.
 - Format: the shared Industry/NewsView format (hero card, magazine grid, compact cards with a source-colored rule). Each item shows the feed's own title and summary, or an inbox issue's subject, sender and opening lines, with a link to the original. A podcast episode shows its title and summary and links to the episode.
-- Every source is either a feed or a newsletter in the Gmail inbox. A source with neither is dropped; the app shows no link-only entries (decided Dec 10). Dropped sources can be added back later with Liana's approval.
-- Sources: the combined list from daily-digest and Sproutworks, narrowed by the access checks on Dec 10. Add none without Liana's approval. The Market Pulse lane is dropped.
+- Every source is either a feed or a newsletter in the Gmail inbox. A source with neither is dropped; the app shows no link-only entries (decided Dec 10). Dropped sources can be added back later with the user's approval.
+- Sources: the combined list from daily-digest and Sproutworks, narrowed by the access checks on Dec 10. Add none without the user's approval. The Market Pulse lane is dropped.
 - **AI sources:** the newsletters under the Newsletters/AI News Gmail label (confirmed Dec 11: Superhuman, Superintelligence, The Rundown AI, Slow AI, Nate's Substack, AI Adopters Club, AI Tinkerers, DeepLearning.AI). These blogs don't arrive under the label and keep their feeds:
   - Simon Willison: `https://simonwillison.net/atom/everything/`
   - Zapier: `https://zapier.com/blog/feeds/latest/` (AI stories only)
@@ -75,9 +75,9 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 
 | Source | Access | Feeds |
 |---|---|---|
-| Google Calendar | OAuth, `calendar.readonly` | Dossiers, itinerary timing |
+| Google Calendar | OAuth, `calendar.readonly`, both accounts | Dossiers, itinerary timing |
 | Gmail | OAuth, `gmail.readonly`, personal account, four labels only | Inbox newsletters, dossier threads (0.Codesplosion and its sub-labels) |
-| Google Tasks | OAuth, `tasks` (three writes: completing a task, unchecking a completed task, and moving due dates; unchecking added Dec 13 at Liana's request) | Tasks, roll-forward, shipped log |
+| Google Tasks | OAuth, `tasks` (three writes: completing a task, unchecking a completed task, and moving due dates; unchecking added Dec 13 at the user's request) | Tasks, roll-forward, shipped log |
 | Notion | "Codesplosion" connection, read-only, shared only with the Codesplosion page | Companies, stage, subject pages for the brief |
 | Public feeds and pages | Small fetch helper: one request per source per refresh, timeout, caching headers, clear user agent, LinkedIn blocked | Newsletter pages, company descriptions, news |
 | Astrostyle | Feed, Virgo daily text, opening sentences verbatim, credited, Read more link, no fallback | Horoscope |
@@ -89,7 +89,7 @@ The design was worked through in mockups and locked Dec 13; the lane briefs carr
 | daily-digest mood | One-time JSON export to `private/mood-export.json` | Mood history |
 
 ## Notion structure (decided Dec 10)
-The app reads Liana's existing page tree and never writes to Notion. The connection needs only **Read content**.
+The app reads the user's existing page tree and never writes to Notion. The connection needs only **Read content**.
 ```
 Codesplosion
 ├── Prospects
@@ -100,7 +100,7 @@ Codesplosion
 ```
 - Companies are the pages directly under Prospects or Contracts. Everything else under Codesplosion is ignored.
 - Subject pages are the pages under a company. Their text feeds the dossier brief.
-- The connection "Codesplosion" was created Dec 10 in workspace "Liana Leahy's Notion" and verified to see only the Codesplosion page. The test Meeting Notes database was deleted.
+- The connection "Codesplosion" was created Dec 10 in the user's workspace and verified to see only the Codesplosion page. The test Meeting Notes database was deleted.
 
 ## AI
 Two tasks. Both work only from facts the app already collected, and code checks every output before it's shown. Everything else in the app is plain code.
@@ -114,9 +114,9 @@ How the output is confirmed:
 - **Facts first:** dossier facts show with or without the brief. A failed brief shows "Couldn't write the brief" and nothing else changes. A failed priority leaves the field empty to type.
 - **Structured output:** Zod-validated; malformed output is rejected.
 - **Quote check (brief):** every statement quotes its source email or subject page verbatim. Code confirms the quote exists in that source and drops any statement that fails. Each statement links to its source.
-- **ID check (priority):** the draft cites a real task or meeting ID, and code confirms it exists. Liana edits or accepts it before it's saved.
+- **ID check (priority):** the draft cites a real task or meeting ID, and code confirms it exists. The user edits or accepts it before it's saved.
 - **Evals:** invented meeting histories and invented days with known good answers. `npm run eval` scores each model; results go in `DECISIONS.md` before any model or prompt change ships.
-- **Limits:** one gateway (`src/lib/ai/`, the only module that imports the SDK, enforced by a lint rule), single-shot calls with no tools, a timeout, one retry. Every call is logged with tokens and cost. A weekly cap of **$1.50** refuses calls past it, so dossiers show facts only until it resets at midnight Monday local time (decided Dec 13). Evals measure cost per brief, since subject pages can run long; if the cap is too tight for a normal week, Liana sees the numbers before any change.
+- **Limits:** one gateway (`src/lib/ai/`, the only module that imports the SDK, enforced by a lint rule), single-shot calls with no tools, a timeout, one retry. Every call is logged with tokens and cost. A weekly cap of **$1.50** refuses calls past it, so dossiers show facts only until it resets at midnight Monday local time (decided Dec 13). Evals measure cost per brief, since subject pages can run long; if the cap is too tight for a normal week, the user sees the numbers before any change.
 - **No refusal fallback (decided Dec 13):** a refused brief costs only the summary, and the facts stay on screen.
 - **Eval bar (decided Dec 13):** a task moves from `fast` to `balanced` only when `fast` misses the bar: at least 3 in 4 brief statements surviving the quote check, every priority passing the ID check, and agreement with the expected answers. Details in `docs/ai-guidelines.md`.
 - **Untrusted input:** email and feed text can carry instructions. The model has no tools, so the worst it can produce is a bad brief, which the quote check catches.
@@ -146,11 +146,11 @@ Models change often, so nothing in the app names a model except one tier map.
 - The Sproutworks polite fetcher is not reused; its per-host queues and request budgets served hundreds of careers pages. A small fetch helper replaces it (KISS, decided Dec 10).
 - Styling uses the Sproutworks CSS tokens in place of Tailwind, a deviation from the conventions approved Dec 10.
 
-## Execution sequence (each step gated on Liana's approval)
+## Execution sequence (each step gated on the user's approval)
 0. **Workspace (done Dec 10):** `.gitignore`, the secret check with hook pass-through, `npm run verify`, `CLAUDE.md`, the skills, the lane brief template.
 1. **PRD Modules A to D,** locked one at a time in `docs/PRD.md`, each drafted in chat first.
 2. **Access checks**, moved ahead of the schema because the schema depends on what these return:
-   - Google OAuth app with Liana as a test user: Calendar, Gmail, Tasks scopes.
+   - Google OAuth app with the user as a test user: Calendar, Gmail, Tasks scopes.
    - Notion: done Dec 10 (connection created, scoped, verified; page tree read). Remaining: switch the connection to Read content only.
    - Anthropic Admin key against the usage and cost endpoints.
    - Each news source's feed, freshness and terms, and which newsletters arrive by mail. For Home & Design, the Houzz and podcast feeds are checked first.
@@ -160,7 +160,7 @@ Models change often, so nothing in the app names a model except one tier map.
 4. **Schema, contracts (Zod), AI output schemas, README (done Dec 13):** `prisma/schema.prisma`, `src/contracts/`, `README.md`.
 5. **Slices**, each approved up front and built end to end. After slice 1 they run in two waves (decided Dec 13): the contracts already cover every slice, and only part of the work waits on Google.
    1. **Shell and context banner (done Dec 13):** nav, the itinerary on invented data, weather, quote, horoscope, mood (import, back-fill, edit, graph). No accounts needed.
-   2. **Google Tasks and Shutdown (wave 1):** the smallest end-to-end test of the Google tokens, including both writes. The app reads the refresh tokens that `npm run check:google` saves and serves no sign-in route; a missing or revoked token shows the command to run (decided Dec 13). Tasks come from every list in the work account titled with a month and year, such as "January 2027"; other lists are ignored (decided Dec 28). Today shows every unfinished task that is undated or due today or earlier, with dated tasks first. Tasks completed today leave the card and are not listed elsewhere (decided Dec 28). Roll-forward moves only the dated ones due on or before today, since an undated task has no date to move (decided Dec 13; undated tasks added the same day because Liana rarely dates tasks). The priority field starts empty to type until 3b.
+   2. **Google Tasks and Shutdown (wave 1):** the smallest end-to-end test of the Google tokens, including both writes. The app reads the refresh tokens that `npm run check:google` saves and serves no sign-in route; a missing or revoked token shows the command to run (decided Dec 13). Tasks come from every list in the work account titled with a month and year, such as "January 2027"; other lists are ignored (decided Dec 28). Today shows every unfinished task that is undated or due today or earlier, with dated tasks first. Tasks completed today leave the card and are not listed elsewhere (decided Dec 28). Roll-forward moves only the dated ones due on or before today, since an undated task has no date to move (decided Dec 13; undated tasks added the same day because the user rarely dates tasks). The priority field starts empty to type until 3b.
    3. **Dossiers,** split in two:
       - **3a (wave 1):** the AI gateway, budget, both prompts and their eval sets on invented fixtures, and the Notion reads (companies, stage, subject pages, domain matching). Nothing new on screen.
       - **3b (wave 2, after slice 2):** dossiers wired to Calendar and Gmail threads, the brief live, and the shutdown priority draft.
@@ -178,7 +178,7 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 
 **1. Slice start (main session, Plan Mode).** `/slice-start` reads the slice, then the contracts are written first: Zod types in `src/contracts` and Prisma models, committed on `main`. Contracts are the seam that lets lanes run in parallel without guessing each other's shapes.
 
-**2. Lanes in worktrees.** Each lane has its own branch and worktree and a lane brief. Slice 1 runs one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. Slice 2 adds a separate tests lane (`slice2/build`, `slice2/tests`) because it writes to Google Tasks. Slice 1: the builder was a subagent with worktree isolation, coordinated from the main session. From wave 1: one builder lane per stream (slice 2 adds its tests lane), each run by the main session as a background subagent in its worktree, with its brief as the prompt. Liana reviews each slice at its gate rather than steering the lanes (decided Dec 10; lanes reduced Dec 11 to cut overhead; waves Dec 13; subagents in place of separate sessions Dec 13, for speed). A lane never edits a shared seam (`src/services/today.ts`, `src/services/refreshers.ts`, `package.json`, `globals.css`, `layout.tsx`); it asks the main session. Each step's or slice's plan waits for Liana's explicit go-ahead to start; after it, files in the plan are written without per-file approval (decided Dec 11).
+**2. Lanes in worktrees.** Each lane has its own branch and worktree and a lane brief. Slice 1 runs one builder lane (`slice1/build`) owning data and UI, since it touches no accounts. Slice 2 adds a separate tests lane (`slice2/build`, `slice2/tests`) because it writes to Google Tasks. Slice 1: the builder was a subagent with worktree isolation, coordinated from the main session. From wave 1: one builder lane per stream (slice 2 adds its tests lane), each run by the main session as a background subagent in its worktree, with its brief as the prompt. The user reviews each slice at its gate rather than steering the lanes (decided Dec 10; lanes reduced Dec 11 to cut overhead; waves Dec 13; subagents in place of separate sessions Dec 13, for speed). A lane never edits a shared seam (`src/services/today.ts`, `src/services/refreshers.ts`, `package.json`, `globals.css`, `layout.tsx`); it asks the main session. Each step's or slice's plan waits for the user's explicit go-ahead to start; after it, files in the plan are written without per-file approval (decided Dec 11).
 
 | Lane | Owns | Never touches |
 |---|---|---|
@@ -191,7 +191,7 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 - Lane gate, in the worktree: `npm run verify` passes, and the builder reviews its own diff against the brief.
 - Integration gate, on `main` after a local merge: `npm run verify`, `npm run build`, `npm run smoke`, `npm run smoke:live` from slice 2, and a browser check with screenshots at desktop and mobile width.
 - Fresh-eyes review: a reviewer subagent that never saw the build runs `/code-review` against the conventions' Code Review Checklist, plus `/security-review` for anything touching Google, Notion, GitHub, Anthropic or `private/`. Findings are fixed before the slice is shown.
-- Slice gate: Liana reviews the running app. Lanes merge locally, with no pull requests; `main` is pushed only after her yes (decided Dec 10).
+- Slice gate: the user reviews the running app. Lanes merge locally, with no pull requests; `main` is pushed only after their yes (decided Dec 10).
 
 **4. Sessions and handoffs.** One session per step: plan a slice, integrate it, or fix review findings. `/checkpoint` closes each step (verify, commit, handoff, then `/clear`); `/compact` when context gets heavy mid-step. The handoff lives at `private/session_handoff.md`.
 
@@ -206,7 +206,7 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 ## Out of scope (v1)
 - Follow-up nudges and proposal tracking (dropped Dec 10).
 - Unread badges (dropped Dec 10).
-- AI picking, ranking or summarizing news. Dossier briefs summarize only Liana's own meeting facts.
+- AI picking, ranking or summarizing news. Dossier briefs summarize only the user's own meeting facts.
 - Sending or drafting email.
 - Anything that touches LinkedIn.
 - Scheduled refreshes; the app refreshes on first open and on demand.
@@ -215,7 +215,7 @@ Every slice runs the same loop. The main session plans and integrates; builders,
 ## Verification
 - **Unit tests:** mood back-fill and edit, roll-forward across a weekend, itinerary states by time of day (banner collapse, dossiers collapsing when their meetings end, shutdown opening), company matching (name match and override file), the quote check, the priority ID check, budget refusal, the secret check.
 - **`npm run smoke`, invented data:** both check-ins, editing a past day, the mood heatmap, a fixture meeting producing a dossier with a brief whose statements all pass the quote check, early shutdown. Repeatable and safe to keep in the repo.
-- **`npm run smoke:live`, Liana's real accounts, from slice 2:** uses `private/`, results never committed, part of each integration gate. Confirms the real Calendar, Gmail, Notion, Anthropic and GitHub return what the code expects. Roll-forward runs against a separate "Codesplosion Digest test" task list, so real tasks never move during testing.
+- **`npm run smoke:live`, the user's real accounts, from slice 2:** uses `private/`, results never committed, part of each integration gate. Confirms the real Calendar, Gmail, Notion, Anthropic and GitHub return what the code expects. Roll-forward runs against a separate "Codesplosion Digest test" task list, so real tasks never move during testing.
 - **`npm run eval`** for both AI tasks.
 - **Context tracking:** token totals from fixture session logs, with message content never read.
 - **Clean clone:** the README setup works with `private/` copied in.

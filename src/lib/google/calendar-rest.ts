@@ -1,6 +1,6 @@
-// The CalendarClient over the Google Calendar REST API. The app's only Calendar call is one read: the primary calendar's events.
+// The CalendarClient over the Google Calendar REST API. The app's only Calendar call is one read: the account's primary calendar's events.
 // Every request passes through `call`, which refuses any other verb or path.
-import { GOOGLE_API } from "../../config/google.ts";
+import { GOOGLE_API, type GoogleAccount } from "../../config/google.ts";
 import type { CalendarClient, RawAttendee, RawEvent } from "../../contracts/calendar-client.ts";
 import { GoogleSignInNeeded } from "../../contracts/tasks-client.ts";
 import { fromDayKey } from "../dates.ts";
@@ -11,6 +11,7 @@ import type { FetchFn, TokenProvider } from "./token.ts";
 type ApiAttendee = { email?: string; displayName?: string; self?: boolean; resource?: boolean; responseStatus?: string };
 type ApiEvent = {
   id?: string;
+  iCalUID?: string;
   status?: string;
   summary?: string;
   start?: { dateTime?: string; date?: string };
@@ -53,11 +54,11 @@ function toRaw(e: ApiEvent): RawEvent | null {
   const startsAt = allDay ? localMidnight(e.start.date as string) : e.start.dateTime;
   const endsAt = allDay ? localMidnight(e.end.date ?? (e.start.date as string)) : e.end.dateTime;
   if (!startsAt || !endsAt) return null;
-  return { id: e.id, title: e.summary?.trim() || "(No title)", startsAt, endsAt, allDay, attendees: toAttendees(e.attendees) };
+  return { id: e.id, uid: e.iCalUID ?? e.id, title: e.summary?.trim() || "(No title)", startsAt, endsAt, allDay, attendees: toAttendees(e.attendees) };
 }
 
-export function createCalendarClient(deps: { token: TokenProvider; doFetch?: FetchFn }): CalendarClient {
-  const { token, doFetch = politeFetch } = deps;
+export function createCalendarClient(deps: { account: GoogleAccount; token: TokenProvider; doFetch?: FetchFn }): CalendarClient {
+  const { account, token, doFetch = politeFetch } = deps;
 
   async function call(query: Record<string, string>): Promise<Page> {
     const url = new URL(`${GOOGLE_API.calendar}${EVENTS_PATH}`);
@@ -79,9 +80,15 @@ export function createCalendarClient(deps: { token: TokenProvider; doFetch?: Fet
         token.invalidate(accessToken); // the cached access token went stale; exchange the refresh token once more
         continue;
       }
-      if (res.status === 401) throw new GoogleSignInNeeded("work");
+      if (res.status === 401) throw new GoogleSignInNeeded(account);
+      // The saved sign-in predates Calendar access. Other 403s, such as rate limits, stay plain errors.
+      if (res.status === 403 && /insufficient_scope/.test(res.headers.get("www-authenticate") ?? "")) throw new GoogleSignInNeeded(account);
       if (!res.ok) throw new GoogleError(`Google Calendar answered ${res.status}.`);
-      return (await res.json().catch(() => ({}))) as Page;
+      try {
+        return (await res.json()) as Page;
+      } catch {
+        throw new GoogleError("Google Calendar's reply couldn't be read. Refresh to try again.");
+      }
     }
   }
 

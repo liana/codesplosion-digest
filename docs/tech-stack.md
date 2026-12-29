@@ -1,6 +1,6 @@
 # Tech Stack
 
-Codesplosion Digest is one Next.js app that runs on Liana's machine, stores its records in a local SQLite file and reads each outside account over plain REST. This document fixes what gets installed, which version, where code lives and how it gets built, so no lane makes a technology decision during a slice. Each choice was made for this app's workload, and versions were checked against npm on Dec 12, 2026.
+Codesplosion Digest is one Next.js app that runs on the user's machine, stores its records in a local SQLite file and reads each outside account over plain REST. This document fixes what gets installed, which version, where code lives and how it gets built, so no lane makes a technology decision during a slice. Each choice was made for this app's workload, and versions were checked against npm on Dec 12, 2026.
 
 **Runtime:** Node 26, pinned by major version in `.nvmrc` and the `engines` field of `package.json`. The installed 26.0.0 predates the 26 long-term support release, so the app moves to that release when it ships. The dev server binds to 127.0.0.1 only.
 

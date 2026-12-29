@@ -21,7 +21,7 @@ export interface TasksClient {
   setDue(taskId: string, due: DateKey): Promise<void>;
 }
 
-// Thrown by the client when the work account's token is missing or revoked. Services turn it into the section
+// Thrown by a Google client when its account's token is missing, revoked or lacks access. Services turn it into the section
 // failure "Google sign-in needed: run npm run check:google -- --sign-in".
 export class GoogleSignInNeeded extends Error {
   readonly account: "work" | "mail";

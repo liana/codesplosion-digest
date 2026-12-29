@@ -130,7 +130,7 @@ test("shutdown and the shipped note refuse a date later than the server's today"
 
 // ── Tomorrow's priority draft ──────────────────────────────
 
-const meeting = (id: string, extra: Partial<RawEvent> = {}): RawEvent => ({ id, title: `Meeting ${id}`, startsAt: "2026-12-14T10:00:00-05:00", endsAt: "2026-12-14T11:00:00-05:00", allDay: false, attendees: [], ...extra });
+const meeting = (id: string, extra: Partial<RawEvent> = {}): RawEvent => ({ id, uid: id, title: `Meeting ${id}`, startsAt: "2026-12-14T10:00:00-05:00", endsAt: "2026-12-14T11:00:00-05:00", allDay: false, attendees: [], ...extra });
 const draftReply = (text: string, citations: { kind: string; id: string }[]) => scriptedClient({ text: json({ text, citations }) });
 
 test("shutdown drafts tomorrow's priority once from open tasks, tomorrow's timed meetings and what shipped, with titles as labels", async () => {

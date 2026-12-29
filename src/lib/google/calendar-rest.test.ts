@@ -15,6 +15,7 @@ function setup(handler: (url: URL) => Response) {
   let n = 0;
   const token: TokenProvider = { get: async () => `invented-access-${++n}`, invalidate: (t) => void invalidated.push(t) };
   const client = createCalendarClient({
+    account: "work",
     token,
     doFetch: async (url, init) => {
       const u = new URL(url);
@@ -51,7 +52,7 @@ test("cancelled events are dropped, all-day events are flagged, and attendees ma
   const { client } = setup(() =>
     Response.json({
       items: [
-        { id: "e1", status: "confirmed", summary: " Review ", start: { dateTime: "2026-12-14T11:00:00-05:00" }, end: { dateTime: "2026-12-14T11:30:00-05:00" }, attendees: [
+        { id: "e1", iCalUID: "uid-1", status: "confirmed", summary: " Review ", start: { dateTime: "2026-12-14T11:00:00-05:00" }, end: { dateTime: "2026-12-14T11:30:00-05:00" }, attendees: [
           { email: "me@owner.example", self: true, responseStatus: "accepted" },
           { email: "pat@acme.example", displayName: "Pat Doe", responseStatus: "tentative" },
           { email: "room@resource.calendar.google.com", resource: true, responseStatus: "accepted" },
@@ -66,12 +67,13 @@ test("cancelled events are dropped, all-day events are flagged, and attendees ma
   const events = await client.listEvents({ from, to });
   assert.deepEqual(events.map((e) => e.id), ["e1", "e3", "e4"]);
   assert.deepEqual(events[0], {
-    id: "e1", title: "Review", startsAt: "2026-12-14T11:00:00-05:00", endsAt: "2026-12-14T11:30:00-05:00", allDay: false,
+    id: "e1", uid: "uid-1", title: "Review", startsAt: "2026-12-14T11:00:00-05:00", endsAt: "2026-12-14T11:30:00-05:00", allDay: false,
     attendees: [
       { email: "me@owner.example", name: null, self: true, response: "accepted" },
       { email: "pat@acme.example", name: "Pat Doe", self: false, response: "tentative" },
     ],
   });
+  assert.equal(events[1].uid, "e3"); // no iCalUID: the event's own ID
   assert.equal(events[1].allDay, true);
   assert.equal(events[1].startsAt, new Date(2026, 11, 14).toISOString()); // local midnight of its first day
   assert.equal(events[1].endsAt, new Date(2026, 11, 15).toISOString());
@@ -108,6 +110,18 @@ test("a 401 retries once with a fresh token, then asks for sign-in", async () =>
 test("other failures become plain Google errors that carry no response body", async () => {
   const down = setup(() => new Response("secret detail", { status: 503 }));
   await assert.rejects(down.client.listEvents({ from, to }), (err) => err instanceof GoogleError && err.message === "Google Calendar answered 503.");
-  const client = createCalendarClient({ token: { get: async () => "t", invalidate: () => {} }, doFetch: async () => { throw new Error("socket detail"); } });
+  const client = createCalendarClient({ account: "work", token: { get: async () => "t", invalidate: () => {} }, doFetch: async () => { throw new Error("socket detail"); } });
   await assert.rejects(client.listEvents({ from, to }), (err) => err instanceof GoogleError && !/socket/.test(err.message));
+});
+
+test("a sign-in without Calendar access asks for sign-in, and any other 403 stays a plain error", async () => {
+  const scope = setup(() => new Response("", { status: 403, headers: { "www-authenticate": 'Bearer realm="x", error="insufficient_scope"' } }));
+  await assert.rejects(scope.client.listEvents({ from, to }), (err) => err instanceof GoogleSignInNeeded && err.account === "work");
+  const limited = setup(() => new Response("", { status: 403 }));
+  await assert.rejects(limited.client.listEvents({ from, to }), (err) => err instanceof GoogleError && err.message === "Google Calendar answered 403.");
+});
+
+test("a reply that is cut off is an error, never an empty calendar", async () => {
+  const cut = setup(() => new Response('{"items":[{"id":"e1"'));
+  await assert.rejects(cut.client.listEvents({ from, to }), (err) => err instanceof GoogleError && /couldn't be read/.test(err.message));
 });

@@ -6,7 +6,7 @@
     "sources": [
       {
         "id": "email:fh101",
-        "text": "From: Mira Okafor <mira@fernhilldental.example>\nDate: 2026-12-02\nSubject: Intake form timing\n\nHi Liana,\n\nThanks for the estimate. We need the intake form live by March 3 because the new front desk starts that week. Can you confirm that works?\n\nOne open question: who owns the consent text, us or our lawyer?\n\nMira"
+        "text": "From: Mira Okafor <mira@fernhilldental.example>\nDate: 2026-12-02\nSubject: Intake form timing\n\nHi,\n\nThanks for the estimate. We need the intake form live by March 3 because the new front desk starts that week. Can you confirm that works?\n\nOne open question: who owns the consent text, us or our lawyer?\n\nMira"
       },
       {
         "id": "page:fhpage1",
@@ -41,7 +41,7 @@
     "sources": [
       {
         "id": "email:mr201",
-        "text": "From: Dev Raman <dev@marlowrobotics.example>\nDate: 2026-12-04\nSubject: Invoice 1042\n\nLiana, our finance team says invoice 1042 is still unpaid on their side. They are on net 60 terms, not net 30 as in the contract. Can we talk about that Thursday?"
+        "text": "From: Dev Raman <dev@marlowrobotics.example>\nDate: 2026-12-04\nSubject: Invoice 1042\n\nHello, our finance team says invoice 1042 is still unpaid on their side. They are on net 60 terms, not net 30 as in the contract. Can we talk about that Thursday?"
       },
       {
         "id": "email:mr202",
@@ -88,7 +88,7 @@
     "sources": [
       {
         "id": "email:sw301",
-        "text": "From: Sam Whitlock <sam@brightwell.example>\nDate: 2026-12-09\nSubject: Thursday call\n\nHi Liana, confirming Thursday at 2pm for our intro call. I will send a Zoom link. Sam"
+        "text": "From: Sam Whitlock <sam@brightwell.example>\nDate: 2026-12-09\nSubject: Thursday call\n\nHi, confirming Thursday at 2pm for our intro call. I will send a Zoom link. Sam"
       }
     ],
     "expected": [
@@ -108,7 +108,7 @@
     "sources": [
       {
         "id": "email:op402",
-        "text": "From: Ines Duarte <ines@orchardpeds.example>\nDate: 2026-12-07\nSubject: Updated budget\n\nLiana, the board raised the project budget to 25,000 dollars. Please redo the estimate with that number."
+        "text": "From: Ines Duarte <ines@orchardpeds.example>\nDate: 2026-12-07\nSubject: Updated budget\n\nHello, the board raised the project budget to 25,000 dollars. Please redo the estimate with that number."
       },
       {
         "id": "email:op401",
@@ -207,7 +207,7 @@
     "sources": [
       {
         "id": "email:pv701",
-        "text": "From: Lou Garcia <lou@pinestreetvets.example>\nDate: 2026-12-03\nSubject: Re: pricing\n\nLiana,\n\nThe team   read your proposal and said\nit’s “too much” for the first year.\nThey would sign if the\nmonthly fee drops to 900 dollars.\n\nLou"
+        "text": "From: Lou Garcia <lou@pinestreetvets.example>\nDate: 2026-12-03\nSubject: Re: pricing\n\nHello,\n\nThe team   read your proposal and said\nit’s “too much” for the first year.\nThey would sign if the\nmonthly fee drops to 900 dollars.\n\nLou"
       }
     ],
     "expected": [
@@ -259,7 +259,7 @@
     "sources": [
       {
         "id": "email:ta901",
-        "text": "From: Jo Brandt <jo@tidewateranalytics.example>\nDate: 2026-12-06\nSubject: Renewal\n\nHi Liana, our renewal date is January 15 and we are at 12 seats. The current price is 48 dollars per seat and we want it held flat."
+        "text": "From: Jo Brandt <jo@tidewateranalytics.example>\nDate: 2026-12-06\nSubject: Renewal\n\nHi, our renewal date is January 15 and we are at 12 seats. The current price is 48 dollars per seat and we want it held flat."
       },
       {
         "id": "page:ta902",

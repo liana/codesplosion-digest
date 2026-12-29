@@ -1,5 +1,5 @@
 // npm run check:google — the Google access check (build plan step 2). Two sign-ins on one OAuth client:
-// the work account grants Calendar and Tasks, the personal account grants Gmail read.
+// the work account grants Calendar and Tasks, the personal account grants Gmail and Calendar read.
 // Read-only. Prints counts, list names, label names and sender domains; never tokens, subjects or message text.
 // Each refresh token is saved to private/secrets.env, so a rerun skips the sign-in. Pass --sign-in to redo both.
 import { createServer } from "node:http";
@@ -93,7 +93,6 @@ async function signIn(account: Account): Promise<string> {
     code_challenge: challenge,
     code_challenge_method: "S256",
     state,
-    ...(account.loginHint ? { login_hint: account.loginHint } : {}),
   }).toString();
 
   const codePromise = waitForCode(state);
@@ -139,7 +138,7 @@ async function get<T>(token: string, url: string, query: Record<string, string> 
 
 // --- Checks ------------------------------------------------------------------------------------
 
-async function checkWork(token: string) {
+async function checkCalendar(token: string) {
   const cal = "https://www.googleapis.com/calendar/v3";
   const { items: calendars = [] } = await get<{ items?: { id: string; primary?: boolean }[] }>(token, `${cal}/users/me/calendarList`);
   const primary = calendars.find((c) => c.primary);
@@ -156,7 +155,10 @@ async function checkWork(token: string) {
     maxResults: "100",
   });
   console.log(`  Today: ${events.length} event(s), ${events.filter((e) => e.attendees?.length).length} with attendees.`);
+}
 
+async function checkWork(token: string) {
+  await checkCalendar(token);
   const tasks = "https://tasks.googleapis.com/tasks/v1";
   const { items: lists = [] } = await get<{ items?: { id: string; title: string }[] }>(token, `${tasks}/users/@me/lists`);
   console.log(`Tasks: ${lists.length} list(s).`);
@@ -173,6 +175,7 @@ async function checkWork(token: string) {
 }
 
 async function checkMail(token: string) {
+  await checkCalendar(token);
   const gmail = "https://gmail.googleapis.com/gmail/v1/users/me";
   const profile = await get<{ emailAddress: string }>(token, `${gmail}/profile`);
   console.log(`Gmail: signed in as ${profile.emailAddress}.`);

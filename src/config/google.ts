@@ -5,15 +5,13 @@ const SCOPE = "https://www.googleapis.com/auth/";
 export const GOOGLE_ACCOUNTS = {
   work: {
     secretKey: "GOOGLE_REFRESH_TOKEN_WORK",
-    label: "work account (info@codesplosion.com): Calendar and Tasks",
+    label: "work account: Calendar and Tasks",
     scopes: [`${SCOPE}calendar.readonly`, `${SCOPE}tasks`],
-    loginHint: "info@codesplosion.com",
   },
   mail: {
     secretKey: "GOOGLE_REFRESH_TOKEN_MAIL",
-    label: "personal Gmail account: Gmail read",
-    scopes: [`${SCOPE}gmail.readonly`],
-    loginHint: undefined,
+    label: "personal Gmail account: Gmail and Calendar read",
+    scopes: [`${SCOPE}gmail.readonly`, `${SCOPE}calendar.readonly`],
   },
 } as const;
 export type GoogleAccount = keyof typeof GOOGLE_ACCOUNTS;

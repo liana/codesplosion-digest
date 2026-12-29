@@ -1,6 +1,6 @@
 # Codesplosion Digest
 
-Codesplosion Digest is a single-user daily workspace for a solo AI product engineering consultant. It collects the facts a day needs from the consultant's own calendar, inbox, task list and notes, and lays them out in the order the day runs, so meeting preparation and end-of-day admin become reading. It runs on the consultant's machine, stores its records in a local SQLite file and reads each account over plain REST.
+Codesplosion Digest is a single-user daily workspace for a solo AI product engineering consultant. It collects the facts a day needs from the consultant's own calendars, inbox, task list and notes, and lays them out in the order the day runs, so meeting preparation and end-of-day admin become reading. It runs on the consultant's machine, stores its records in a local SQLite file and reads each account over plain REST.
 
 ## The problem it solves
 
@@ -47,7 +47,7 @@ Use Node 26 (`.nvmrc`). On a fresh clone:
 
 1. `npm install` installs the pinned packages and generates the Prisma client.
 2. Restore what git doesn't carry. On the other machine, `npm run pack:private` writes `~/codesplosion-private-YYYY-MM-DD.tar.gz`, outside the repo, and prints the path. The archive holds `private/` and the two Claude Code scripts under `claude-home/`. It leaves out the database, so the new machine starts with empty history apart from the mood import. Move it by AirDrop or USB, never email or a cloud drive, because it holds the secrets. Unpack it in the repo root with `tar -xzf <archive>`, which restores `private/` in place.
-3. `npm run hooks` installs the pre-commit secret check, once per clone.
+3. `npm run hooks` installs the pre-commit secret check, once per clone. The check also refuses the names and email addresses listed in `private/personal-details.txt`, one per line, and stops if that file is missing.
 4. `npx prisma migrate deploy` creates the local database at `prisma/digest.db`.
 5. `npm run import:mood` loads `private/mood-export.json` into the mood history. Running it twice changes nothing.
 6. `npx playwright install chromium`, once per machine, for the smoke tests.

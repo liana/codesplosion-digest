@@ -16,7 +16,7 @@ Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec
 - `private/`: secrets (`secrets.env`), personal data and the handoff. Gitignored, copied between machines by hand.
 
 ## Commands
-- `npm run verify`: secret check on every tracked file, lint, typecheck, then tests. Run it before every commit and merge.
+- `npm run verify`: secret and personal details check on every tracked file, lint, typecheck, then tests. Run it before every commit and merge.
 - `npm run dev` (127.0.0.1:3000) · `npm run build` · `npm test` · `npm run lint` · `npm run typecheck` · `npm run check:secrets`
 - `npm run smoke`: Playwright against a throwaway database and fixture sources, no outside network. Needs `npx playwright install chromium` once.
 - `npm run import:mood`: one-time import of `private/mood-export.json`; safe to re-run.
@@ -27,9 +27,10 @@ Steps 0 to 4 done (Dec 10 to 13). Every slice is built, reviewed and pushed (Dec
 
 ## Hard rules
 - Secrets live only in `private/secrets.env`, entered through a hidden prompt. Never in chat, code, fixtures, docs or commit messages.
+- The user's name and email addresses stay out of the repo. They are listed in `private/personal-details.txt`, and the secret check refuses any file that contains one. The two AI prompts are the only exception.
 - No repo file names the user's employer or where the app was developed. Fixtures use invented clients, people and emails.
 - Nothing is ever fetched from LinkedIn.
-- Google is two accounts on one OAuth client: the work account for Calendar and Tasks, the personal account for Gmail. The app reads only the Gmail labels listed in `docs/build-plan.md`.
+- Google is two accounts on one OAuth client: the work account for Calendar and Tasks, the personal account for Calendar and Gmail. Both calendars are treated alike. The app reads only the Gmail labels listed in `docs/build-plan.md`.
 - Gmail and Calendar are read-only. Google Tasks has three writes: completing a task, unchecking a completed task, and moving a due date at roll-forward. The app never sends or drafts mail.
 - Notion is read-only, through the "Codesplosion" connection scoped to the Codesplosion page. Companies live under Prospects and Contracts; see `docs/build-plan.md`.
 - Client data (company-domain overrides, notes, email) never goes in the repo. Overrides live in `private/company-domains.json`.

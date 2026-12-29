@@ -1,6 +1,6 @@
 # AI Guidelines
 
-The Digest uses AI for two short writing jobs: a brief before each meeting and a draft of tomorrow's priority at shutdown. Both work only from facts the app has already collected, and code checks every output before Liana sees it. Everything else in the app, including every news page, is plain code. This document fixes how those two calls are built, checked, paid for and measured.
+The Digest uses AI for two short writing jobs: a brief before each meeting and a draft of tomorrow's priority at shutdown. Both work only from facts the app has already collected, and code checks every output before the user sees it. Everything else in the app, including every news page, is plain code. This document fixes how those two calls are built, checked, paid for and measured.
 
 ## Principle
 
@@ -37,11 +37,11 @@ Code assembles every input, and a model never selects or summarizes its own cont
 ## What AI is never allowed to do
 
 - Pick, rank or summarize news.
-- State a fact that does not come from Liana's own email, notes, tasks or meetings.
+- State a fact that does not come from the user's own email, notes, tasks or meetings.
 - Call tools, fetch URLs, read the database or write anywhere.
 - Send, draft or reply to email.
 - Run unattended in a loop or trigger another call.
-- Save a priority Liana has not accepted.
+- Save a priority the user has not accepted.
 
 ## Verification gates
 
@@ -56,9 +56,9 @@ Each surviving brief statement links to its source email or subject page.
 
 ## Error-handling contract
 
-Facts never wait on AI. The dossier renders its facts first and the brief fills in when it arrives, so a slow or failed call changes only the brief. The table below lists every failure and what Liana sees.
+Facts never wait on AI. The dossier renders its facts first and the brief fills in when it arrives, so a slow or failed call changes only the brief. The table below lists every failure and what the user sees.
 
-| Failure | Retry | Liana sees |
+| Failure | Retry | The user sees |
 |---|---|---|
 | Network error, 429 or 5xx | The SDK retries once (`maxRetries: 1`) with a 30-second timeout | Brief: "Couldn't write the brief." Priority: an empty field to type |
 | Invalid API key (401) | None | The same messages. Every non-AI section works as usual |
@@ -73,7 +73,7 @@ The weekly budget is $1.50, set in `src/config`, and resets at midnight Monday l
 
 ## Human-in-the-loop
 
-The brief is a reading aid. It sits beside the facts it quotes, and each statement links to its source, so Liana can check any line in one click. The priority is always a draft: Liana edits or accepts it before it is saved, and a rejected or empty draft leaves the field open to type. Nothing an AI call produces leaves the app.
+The brief is a reading aid. It sits beside the facts it quotes, and each statement links to its source, so the user can check any line in one click. The priority is always a draft: the user edits or accepts it before it is saved, and a rejected or empty draft leaves the field open to type. Nothing an AI call produces leaves the app.
 
 ## Evals
 
